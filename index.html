@@ -3,11 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gerenciador de Filmes Assistidos</title>
+    <title>Gerenciador Pessoal</title>
     <link rel="manifest" href="manifest.json">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Filmes">
+    <meta name="apple-mobile-web-app-title" content="Gerenciador">
+    <!-- Biblioteca html2canvas para renderizar a imagem de compartilhamento -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <style>
         :root {
             --primary: #2b2d42;
@@ -42,50 +44,242 @@
             box-shadow: 0 4px 15px rgba(0,0,0,0.05);
         }
 
+        @media (max-width: 600px) {
+            body {
+                padding: 8px;
+            }
+            .container {
+                padding: 14px;
+            }
+        }
+
         header {
             margin-bottom: 30px;
             border-bottom: 2px solid var(--bg);
             padding-bottom: 15px;
+            display: flex;
+            gap: 30px;
+            align-items: center;
+            justify-content: space-between;
         }
 
-        h1 {
-            color: var(--primary);
+        .tabs-wrapper {
+            display: flex;
+            gap: 30px;
+        }
+
+        .tab-btn {
             font-size: 28px;
+            font-weight: bold;
+            color: var(--secondary);
+            cursor: pointer;
+            border: none;
+            background: none;
+            padding-bottom: 5px;
+            transition: all 0.3s;
         }
 
-        /* Formulário */
-        .form-section {
-            background: #f8f9fa;
-            padding: 20px;
-            border-radius: 8px;
-            margin-bottom: 30px;
-            border: 1px solid #e9ecef;
-        }
-
-        .form-section h2 {
-            font-size: 18px;
-            margin-bottom: 15px;
+        .tab-btn.active {
             color: var(--primary);
+            border-bottom: 4px solid var(--primary);
         }
 
+        #sync-status {
+            font-size: 13px;
+            font-weight: 600;
+            color: #64748b;
+            background: #f1f5f9;
+            padding: 6px 12px;
+            border-radius: 20px;
+        }
+
+        /* Estilos da Seção de Capas (Carrossel no Topo) */
+        .recent-posters-section {
+            margin-bottom: 20px;
+            background: #fdfdfd;
+            border: 1px dashed #cbd5e1;
+            padding: 15px;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        .recent-posters-section h3 {
+            font-size: 14px;
+            color: var(--primary);
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            text-align: center;
+        }
+        .posters-container {
+            display: flex;
+            gap: 12px;
+            overflow-x: auto;
+            scroll-behavior: smooth;
+            scroll-snap-type: x mandatory;
+            -webkit-overflow-scrolling: touch;
+            padding-bottom: 10px;
+        }
+        
+        .poster-card {
+            background: #f1f5f9;
+            border-radius: 6px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            position: relative;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            flex: 0 0 calc((100% - 36px) / 4); 
+            min-width: 100px;
+            scroll-snap-align: start;
+        }
+        @media (max-width: 600px) {
+            .poster-card {
+                flex: 0 0 calc((100% - 24px) / 2.5);
+            }
+        }
+
+        .poster-img-wrapper {
+            width: 100%;
+            aspect-ratio: 2/3;
+            background: #cbd5e1;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            cursor: pointer;
+        }
+
+        .poster-card img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .poster-card-title {
+            padding: 6px 4px;
+            font-size: 12px;
+            font-weight: 600;
+            text-align: center;
+            color: var(--primary);
+            width: 100%;
+            line-height: 1.25;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            word-break: break-word;
+        }
+
+        .poster-card-author {
+            padding: 0 4px 6px 4px;
+            font-size: 11px;
+            color: #64748b;
+            text-align: center;
+            width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Link Histórico */
+        .retro-link-container {
+            margin-bottom: 20px;
+            text-align: left;
+        }
+        .retro-link {
+            font-size: 16px;
+            font-weight: bold;
+            color: #0369a1;
+            text-decoration: underline;
+            cursor: pointer;
+            background: none;
+            border: none;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* Seções Recolhíveis (Accordion) */
+        .collapsible-section {
+            background: #f8f9fa;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px solid #e9ecef;
+            overflow: hidden;
+        }
+
+        .collapsible-header {
+            padding: 15px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            user-select: none;
+            background: #f8f9fa;
+            transition: background 0.2s;
+        }
+
+        .collapsible-header:hover {
+            background: #f1f5f9;
+        }
+
+        .collapsible-header-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 18px;
+            font-weight: bold;
+            color: var(--primary);
+            margin: 0;
+        }
+
+        .collapsible-icon {
+            font-size: 22px;
+            font-weight: bold;
+            color: var(--primary);
+            line-height: 1;
+        }
+
+        .collapsible-content {
+            padding: 0 20px 20px 20px;
+            border-top: 1px solid #e9ecef;
+            padding-top: 15px;
+        }
+
+        @media (max-width: 600px) {
+            .collapsible-content {
+                padding: 12px 8px 15px 8px;
+            }
+        }
+
+        /* Formulário Ajustado para Celular */
         .form-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            display: flex;
+            flex-direction: column;
             gap: 15px;
             margin-bottom: 15px;
         }
 
-        /* O campo Filme agora ocupa o dobro do espaço padrão */
-        .form-group.col-span-2 {
-            grid-column: span 2;
-        }
-
-        .full-row-break {
-            grid-column: 1 / -1;
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-            gap: 15px;
-            margin-top: 5px;
+        @media (min-width: 600px) {
+            .form-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            }
+            .form-group.col-span-2 {
+                grid-column: span 2;
+            }
+            .full-row-break {
+                grid-column: 1 / -1;
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+                gap: 15px;
+                margin-top: 5px;
+            }
         }
 
         .form-group {
@@ -136,17 +330,18 @@
             margin-bottom: 20px;
         }
 
-        .unseen-box-highlight {
+        .checkboxes-container {
             background: #e0f2fe;
             border: 1px solid #bae6fd;
             padding: 15px;
             border-radius: 8px;
             display: flex;
-            align-items: center;
+            flex-direction: column;
+            gap: 12px;
         }
 
         .filter-section-bg {
-            background: #f8f9fa;
+            background: #ffffff;
             border: 1px solid #e9ecef;
             padding: 15px;
             border-radius: 8px;
@@ -187,25 +382,380 @@
 
         .checkbox-group input { width: 20px; height: 20px; cursor: pointer; }
 
-        /* Tabela */
-        .table-responsive { overflow-x: auto; }
-        table { width: 100%; border-collapse: collapse; text-align: left; margin-top: 10px; }
-        th, td { padding: 12px 15px; border-bottom: 1px solid #e2e8f0; font-size: 14px; }
-        th { background-color: #f1f5f9; color: var(--primary); font-weight: 600; }
+        /* Container do Botão de Detalhes */
+        .details-toggle-container {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 15px;
+        }
+
+        /* Tabela com Rolagem Vertical e Horizontal */
+        .table-responsive { 
+            max-height: 400px;
+            overflow-y: auto;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            background: #ffffff;
+        }
+        
+        table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background-color: #f1f5f9; 
+        }
+
+        table { 
+            width: 100%; 
+            border-collapse: collapse; 
+            text-align: left; 
+        }
+        th, td { 
+            padding: 12px 15px; 
+            border-bottom: 1px solid #e2e8f0; 
+            font-size: 14px; 
+            white-space: nowrap;
+        }
+        th { 
+            color: var(--primary); 
+            font-weight: 600; 
+        }
         tr:hover { background-color: #f8fafc; }
+
+        /* Modo compacto da lista de filmes (sem detalhes): sem sobreposição e visível no mobile sem rolagem lateral */
+        table.movies-compact-table {
+            width: 100%;
+            table-layout: fixed;
+            border-collapse: collapse;
+        }
+
+        table.movies-compact-table th,
+        table.movies-compact-table td {
+            padding: 8px 4px;
+            vertical-align: middle;
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+
+        table.movies-compact-table col.col-w-seen {
+            width: 62px;
+        }
+
+        table.movies-compact-table col.col-w-movie {
+            width: auto;
+        }
+
+        table.movies-compact-table col.col-w-rating {
+            width: 82px;
+        }
+
+        table.movies-compact-table col.col-w-actions {
+            width: 56px;
+        }
+
+        table.movies-compact-table th {
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        table.movies-compact-table td.col-seen {
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        table.movies-compact-table td.col-seen .badge {
+            display: inline-block;
+            padding: 3px 5px;
+            font-size: 10px;
+            line-height: 1.2;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        table.movies-compact-table td.col-movie {
+            white-space: normal;
+            word-break: break-word;
+            overflow-wrap: anywhere;
+            padding-left: 6px;
+            padding-right: 6px;
+        }
+
+        .movie-title-two-lines {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.25;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        table.movies-compact-table td.col-rating {
+            padding-left: 4px;
+            padding-right: 4px;
+            white-space: nowrap;
+        }
+
+        table.movies-compact-table .rating-slider-wrapper {
+            min-width: 0;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        table.movies-compact-table .rating-slider {
+            width: 100%;
+            max-width: 74px;
+            margin: 0;
+            display: block;
+        }
+
+        table.movies-compact-table td.col-actions {
+            padding-left: 3px;
+            padding-right: 4px;
+            white-space: nowrap;
+        }
+
+        table.movies-compact-table .actions-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            width: 100%;
+        }
+
+        table.movies-compact-table .actions-stack .btn-sm {
+            width: 100%;
+            padding: 3px 4px;
+            font-size: 10px;
+            text-align: center;
+        }
 
         .badge { padding: 4px 8px; border-radius: 12px; font-size: 12px; font-weight: 600; }
         .badge-seen { background: #d1fae5; color: #065f46; }
         .badge-not-seen { background: #fee2e2; color: #991b1b; }
         .actions { display: flex; gap: 8px; }
         .btn-sm { padding: 4px 8px; font-size: 12px; border-radius: 4px; }
-        
-        .select-rating {
-            padding: 4px 8px;
-            border: 1px solid #cbd5e1;
-            border-radius: 4px;
-            background: #fff;
+
+        /* Barra de Avaliação Graduada por Cores */
+        .rating-slider-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 120px;
+        }
+
+        .rating-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 110px;
+            height: 10px;
+            border-radius: 5px;
+            background: linear-gradient(to right, #7f1d1d 0%, #ef4444 20%, #f97316 50%, #22c55e 80%, #14532d 100%);
             outline: none;
+            cursor: pointer;
+            border: 1px solid #cbd5e1;
+        }
+
+        .rating-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--thumb-color, #ffffff);
+            border: 2px solid #ffffff;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.45);
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        .rating-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+
+        .rating-slider::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--thumb-color, #ffffff);
+            border: 2px solid #ffffff;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.45);
+            cursor: pointer;
+        }
+
+        .rating-color-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            display: inline-block;
+            border: 1px solid rgba(0,0,0,0.15);
+            flex-shrink: 0;
+        }
+
+        /* Estilos da Retrospectiva / Histórico */
+        .retrospective-view {
+            display: none;
+            margin-top: 20px;
+        }
+        .retrospective-view.active {
+            display: block;
+        }
+        .retro-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        .retro-grid-2x2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .retro-box {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            padding: 20px;
+            border-radius: 8px;
+        }
+        .retro-box-scrollable {
+            max-height: 250px;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+        .retro-box h4 {
+            font-size: 16px;
+            color: var(--primary);
+            margin-bottom: 15px;
+            text-transform: uppercase;
+            border-bottom: 2px solid var(--bg);
+            padding-bottom: 8px;
+        }
+        .months-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .month-item {
+            font-size: 14px;
+            display: flex;
+            justify-content: space-between;
+            background: #fff;
+            padding: 8px 12px;
+            border-radius: 4px;
+            border: 1px solid #e2e8f0;
+        }
+        .eval-columns {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+        .eval-subcol h5 {
+            font-size: 14px;
+            color: var(--secondary);
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+        .eval-list {
+            list-style: none;
+            font-size: 13px;
+        }
+        .eval-list li {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 0;
+            border-bottom: 1px dashed #e2e8f0;
+        }
+        .share-container {
+            margin-top: 30px;
+            text-align: center;
+            padding: 20px;
+            position: relative;
+        }
+        .btn-share {
+            background: #2ec4b6;
+            color: white;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+            font-weight: bold;
+            cursor: pointer;
+            border: none;
+        }
+        .btn-share:hover {
+            background: #25a194;
+        }
+
+        /* Grade de 2 colunas para Livros no Histórico */
+        .books-history-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+            margin-top: 20px;
+        }
+
+        .book-grid-card {
+            background: #f8f9fa;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+        }
+
+        .book-grid-cover {
+            width: 110px;
+            aspect-ratio: 2/3;
+            background: #cbd5e1;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 10px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .book-grid-cover img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .book-grid-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 4px;
+            line-height: 1.3;
+        }
+
+        .book-grid-author {
+            font-size: 12px;
+            color: #64748b;
+        }
+
+        @media (max-width: 600px) {
+            .retro-grid-2x2 {
+                grid-template-columns: 1fr;
+            }
         }
     </style>
 </head>
@@ -213,187 +763,830 @@
 
 <div class="container">
     <header>
-        <h1 id="main-heading">FILMES</h1>
+        <div class="tabs-wrapper">
+            <button class="tab-btn active" id="tab-movies" onclick="switchTab('movies')">FILMES</button>
+            <button class="tab-btn" id="tab-books" onclick="switchTab('books')">LIVROS</button>
+        </div>
+        <div id="sync-status">Sincronizando com a nuvem...</div>
     </header>
 
-    <div class="form-section">
-        <h2 id="form-title">ADICIONAR FILME</h2>
-        <form id="movie-form">
-            <input type="hidden" id="movie-id">
-            
-            <div class="form-grid">
-                <div class="form-group col-span-2">
-                    <label for="title">Filme</label>
-                    <input type="text" id="title">
-                </div>
-                <div class="form-group">
-                    <label for="genre">Gênero</label>
-                    <select id="genre">
-                        <option value=""></option>
-                        <option value="Ação">Ação</option>
-                        <option value="Animação">Animação</option>
-                        <option value="Aventura">Aventura</option>
-                        <option value="Biografia">Biografia</option>
-                        <option value="Cinema de Arte">Cinema de Arte</option>
-                        <option value="Comédia">Comédia</option>
-                        <option value="Comédia Dramática (Dramédia)">Comédia Dramática (Dramédia)</option>
-                        <option value="Comédia Romântica">Comédia Romântica</option>
-                        <option value="Documentário">Documentário</option>
-                        <option value="Drama">Drama</option>
-                        <option value="Fantasia">Fantasia</option>
-                        <option value="Faroeste (Western)">Faroeste (Western)</option>
-                        <option value="Ficção Científica (Sci-Fi)">Ficção Científica (Sci-Fi)</option>
-                        <option value="Filme Noir">Filme Noir</option>
-                        <option value="Musical">Musical</option>
-                        <option value="Romance">Romance</option>
-                        <option value="Suspense (Thriller)">Suspense (Thriller)</option>
-                        <option value="Terror (Horror)">Terror (Horror)</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label for="director">Direção</label>
-                    <input type="text" id="director">
-                </div>
-                <div class="form-group">
-                    <label for="year">Lançamento</label>
-                    <input type="number" id="year">
-                </div>
+    <!-- CARROSSEL NO TOPO (Últimos Vistos / Últimos Lidos) -->
+    <div class="recent-posters-section" id="recent-posters-block" style="display:none;">
+        <h3 id="recent-posters-header">Últimos Vistos</h3>
+        <div class="posters-container" id="posters-gallery"></div>
+    </div>
 
-                <div class="full-row-break">
-                    <div class="form-group">
-                        <label for="seen">Visto</label>
-                        <select id="seen" onchange="toggleFormInputs()">
-                            <option value="false">Quero ver</option>
-                            <option value="true">Visto</option>
+    <!-- LINK HISTÓRICO LOGO ABAIXO DO CARROSSEL (Filmes e Livros) -->
+    <div class="retro-link-container" id="retro-link-block" style="display:none;">
+        <button type="button" class="retro-link" onclick="openHistory()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+            <span>HISTÓRICO</span>
+        </button>
+    </div>
+
+    <!-- SEÇÃO PRINCIPAL DO HISTÓRICO DE FILMES -->
+    <div id="retrospective-section" class="retrospective-view">
+        <div class="retro-header">
+            <button class="btn btn-edit" onclick="closeHistory()">← Voltar para a Página Principal</button>
+            <div class="form-group" style="min-width: 200px;">
+                <label for="retro-year-select">Ano:</label>
+                <select id="retro-year-select" class="select-filter" onchange="renderRetrospectiveData()"></select>
+            </div>
+        </div>
+
+        <!-- Carrossel do Histórico com Título Dinâmico do Mês -->
+        <div class="recent-posters-section" style="display:block; margin-bottom: 20px;">
+            <h3 id="retro-carousel-header">FILMES ASSISTIDOS</h3>
+            <div class="posters-container" id="retro-posters-gallery"></div>
+        </div>
+
+        <!-- Espaço 1 e Espaço 2 -->
+        <div class="retro-grid-2x2">
+            <div class="retro-box">
+                <h4>Filmes/Mês</h4>
+                <div class="months-grid" id="retro-months-list"></div>
+            </div>
+            <div class="retro-box">
+                <h4>Top Gêneros</h4>
+                <div id="retro-top-genres"></div>
+            </div>
+        </div>
+
+        <hr style="margin: 25px 0; border: 0; border-top: 2px solid #cbd5e1;">
+
+        <!-- Espaço 3 e Espaço 4 -->
+        <div class="retro-grid-2x2">
+            <div class="retro-box">
+                <h4>AVALIAÇÕES</h4>
+                <div class="eval-columns">
+                    <div class="eval-subcol">
+                        <h5>Melhores</h5>
+                        <ul class="eval-list" id="retro-best-movies"></ul>
+                    </div>
+                    <div class="eval-subcol">
+                        <h5>Piores</h5>
+                        <ul class="eval-list" id="retro-worst-movies"></ul>
+                    </div>
+                </div>
+            </div>
+            <div class="retro-box">
+                <h4>Onde</h4>
+                <div class="retro-box-scrollable" id="retro-top-where"></div>
+            </div>
+        </div>
+
+        <!-- Botão de Compartilhar -->
+        <div class="share-container">
+            <button type="button" class="btn-share" onclick="shareAsImage()">
+                <span>📸</span> Compartilhar meus filmes
+            </button>
+        </div>
+    </div>
+
+    <!-- SEÇÃO PRINCIPAL DO HISTÓRICO DE LIVROS -->
+    <div id="books-history-section" class="retrospective-view">
+        <div class="retro-header">
+            <button class="btn btn-edit" onclick="closeHistory()">← Voltar para a Página Principal</button>
+            <div class="form-group" style="min-width: 200px;">
+                <label for="books-year-select">Ano:</label>
+                <select id="books-year-select" class="select-filter" onchange="renderBooksHistoryData()"></select>
+            </div>
+        </div>
+
+        <!-- Grade de 2 colunas com todos os livros lidos filtrados -->
+        <div class="books-history-grid" id="books-history-grid"></div>
+    </div>
+
+    <!-- Input invisível para upload manual de capa/pôster (Filmes e Livros) -->
+    <input type="file" id="cover-upload-input" accept="image/*" style="display:none;">
+
+    <!-- SEÇÃO RECOLHÍVEL: ADICIONAR FILME / ADICIONAR LIVRO -->
+    <div class="collapsible-section" id="form-collapsible-section">
+        <div class="collapsible-header" onclick="toggleCollapsible('form-collapsible-body', 'form-toggle-icon')">
+            <div class="collapsible-header-title">
+                <span class="collapsible-icon" id="form-toggle-icon">+</span>
+                <span id="form-title">ADICIONAR FILME</span>
+            </div>
+        </div>
+        <div class="collapsible-content" id="form-collapsible-body" style="display:none;">
+            <form id="main-form">
+                <input type="hidden" id="item-id">
+                
+                <div class="form-grid">
+                    <div class="form-group col-span-2">
+                        <label id="lbl-title" for="title">Filme</label>
+                        <input type="text" id="title">
+                    </div>
+                    
+                    <div class="form-group variant-movie">
+                        <label for="genre">Gênero</label>
+                        <select id="genre">
+                            <option value=""></option>
+                            <option value="Ação">Ação</option>
+                            <option value="Animação">Animação</option>
+                            <option value="Aventura">Aventura</option>
+                            <option value="Biografia">Biografia</option>
+                            <option value="Cinema de Arte">Cinema de Arte</option>
+                            <option value="Comédia">Comédia</option>
+                            <option value="Comédia Dramática (Dramédia)">Comédia Dramática (Dramédia)</option>
+                            <option value="Comédia Romântica">Comédia Romântica</option>
+                            <option value="Documentário">Documentário</option>
+                            <option value="Drama">Drama</option>
+                            <option value="Fantasia">Fantasia</option>
+                            <option value="Faroeste (Western)">Faroeste (Western)</option>
+                            <option value="Ficção Científica (Sci-Fi)">Ficção Científica (Sci-Fi)</option>
+                            <option value="Filme Noir">Filme Noir</option>
+                            <option value="Musical">Musical</option>
+                            <option value="Romance">Romance</option>
+                            <option value="Suspense (Thriller)">Suspense (Thriller)</option>
+                            <option value="Terror (Horror)">Terror (Horror)</option>
                         </select>
                     </div>
-                    <div class="form-group">
-                        <label for="date">Data</label>
-                        <input type="date" id="date">
+                    <div class="form-group variant-movie">
+                        <label for="director">Direção</label>
+                        <input type="text" id="director">
                     </div>
-                    <div class="form-group">
-                        <label for="where">Onde</label>
-                        <input type="text" id="where">
+                    <div class="form-group variant-movie">
+                        <label for="year">Lançamento</label>
+                        <input type="number" id="year">
                     </div>
-                    <div></div><div></div>
+
+                    <div class="form-group variant-book" style="display:none;">
+                        <label for="author">Autor</label>
+                        <input type="text" id="author">
+                    </div>
+                    <div class="form-group variant-book" style="display:none;">
+                        <label for="publisher">Editora</label>
+                        <input type="text" id="publisher">
+                    </div>
+                    <div class="form-group variant-book" style="display:none;">
+                        <label for="edition">Edição</label>
+                        <input type="text" id="edition">
+                    </div>
+
+                    <div class="full-row-break">
+                        <div class="form-group">
+                            <label id="lbl-seen" for="seen">Visto</label>
+                            <select id="seen" onchange="toggleFormInputs()"></select>
+                        </div>
+                        <div class="form-group" id="date-field-group">
+                            <label for="date">Data</label>
+                            <input type="date" id="date">
+                        </div>
+                        
+                        <div class="form-group variant-movie">
+                            <label for="where">Onde</label>
+                            <select id="where">
+                                <option value="">Selecione...</option>
+                                <option value="Cinema">Cinema</option>
+                                <option value="Streaming">Streaming</option>
+                                <option value="TV">TV</option>
+                                <option value="DVD">DVD</option>
+                                <option value="Outros">Outros</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                
+                <button type="submit" class="btn btn-primary" id="btn-submit">Salvar Filme</button>
+                <button type="button" class="btn btn-edit" id="btn-cancel" style="display:none;" onclick="resetForm()">Cancelar</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- SEÇÃO RECOLHÍVEL: LISTA DE FILMES / LISTA DE LIVROS -->
+    <div class="collapsible-section" id="list-collapsible-section">
+        <div class="collapsible-header" onclick="toggleCollapsible('list-collapsible-body', 'list-toggle-icon')">
+            <div class="collapsible-header-title">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                    <line x1="8" y1="8" x2="16" y2="8"></line>
+                    <line x1="8" y1="12" x2="16" y2="12"></line>
+                    <line x1="8" y1="16" x2="13" y2="16"></line>
+                </svg>
+                <span id="list-section-title">LISTA DE FILMES</span>
+            </div>
+            <span class="collapsible-icon" id="list-toggle-icon">+</span>
+        </div>
+        <div class="collapsible-content" id="list-collapsible-body" style="display:none;">
+            <div class="controls-section">
+                <div class="checkboxes-container">
+                    <label class="checkbox-group">
+                        <input type="checkbox" id="show-unseen" onchange="handleUnseenCheckbox()">
+                        <span id="lbl-checkbox-unseen">Filmes que quero ver</span>
+                    </label>
+                    <label class="checkbox-group">
+                        <input type="checkbox" id="show-seen" onchange="handleSeenCheckbox()">
+                        <span id="lbl-checkbox-seen">Filmes vistos</span>
+                    </label>
+                </div>
+
+                <div class="filter-section-bg">
+                    <div class="filter-row">
+                        <span class="filter-label">Filtrar por:</span>
+                        <select id="filter-column" class="select-filter" onchange="updateFilterValuesSelect()"></select>
+                        <select id="filter-value" class="select-filter" onchange="renderList()" disabled>
+                            <option value="">Selecione uma opção...</option>
+                        </select>
+                    </div>
                 </div>
             </div>
-            
-            <button type="submit" class="btn btn-primary" id="btn-submit">Salvar Filme</button>
-            <button type="button" class="btn btn-edit" id="btn-cancel" style="display:none;" onclick="resetForm()">Cancelar</button>
-        </form>
-    </div>
 
-    <div class="controls-section">
-        <div class="unseen-box-highlight">
-            <label class="checkbox-group">
-                <input type="checkbox" id="show-unseen" onchange="handleUnseenCheckbox()">
-                Filmes que quero ver
-            </label>
-        </div>
-        
-        <div class="filter-section-bg">
-            <div class="filter-row">
-                <span class="filter-label">Filtrar por:</span>
-                <select id="filter-column" class="select-filter" onchange="updateFilterValuesSelect()">
-                    <option value="all">Mostrar Todos</option>
-                    <option value="genre">Gênero</option>
-                    <option value="director">Direção</option>
-                    <option value="year">Lançamento</option>
-                    <option value="seen">Visto</option>
-                    <option value="date">Data</option>
-                    <option value="where">Onde</option>
-                    <option value="rating">Avaliar</option>
-                </select>
-                <select id="filter-value" class="select-filter" onchange="renderMovies()" disabled>
-                    <option value="">Selecione uma opção...</option>
-                </select>
+            <div class="details-toggle-container">
+                <button type="button" class="btn btn-sm btn-edit" id="btn-toggle-details" onclick="toggleMovieDetails()">Exibir detalhes</button>
+            </div>
+
+            <div class="table-responsive">
+                <table id="data-table">
+                    <colgroup id="table-colgroup"></colgroup>
+                    <thead>
+                        <tr id="table-header"></tr>
+                    </thead>
+                    <tbody id="data-list"></tbody>
+                </table>
             </div>
         </div>
-    </div>
-
-    <div class="table-responsive">
-        <table>
-            <thead>
-                <tr>
-                    <th>Filme</th>
-                    <th>Gênero</th>
-                    <th>Direção</th>
-                    <th>Lançamento</th>
-                    <th>Visto</th>
-                    <th>Data</th>
-                    <th>Onde</th>
-                    <th>Avaliar</th>
-                    <th>Ações</th>
-                </tr>
-            </thead>
-            <tbody id="movies-list"></tbody>
-        </table>
     </div>
 </div>
 
 <script>
     const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxJJCfcKrbyhcrdH3SBwGrv50Z-uJvjs6xXX-uSQPU7GeVT83QhkkJISE6vEBo1ueDUOw/exec";
 
-    let movies = JSON.parse(localStorage.getItem('movies')) || [
-        { id: 1, title: 'Backrooms', genre: 'Terror (Horror)', director: 'Kane Parsons', year: 2026, where: 'Cinema', seen: false, date: '', rating: '' },
-        { id: 2, title: 'Scary Movie', genre: 'Comédia', director: 'Michael Tides', year: 2026, where: 'Cinema', seen: false, date: '', rating: '' }
-    ];
+    let currentTab = 'movies'; 
+    let showMovieDetails = false;
+    let currentUploadingItem = null; // { type: 'movie' | 'book', id: number }
 
-    const movieForm = document.getElementById('movie-form');
-    const movieIdInput = document.getElementById('movie-id');
+    let movies = JSON.parse(localStorage.getItem('movies')) || [];
+    let books = JSON.parse(localStorage.getItem('books')) || [];
+
+    const posterCache = JSON.parse(localStorage.getItem('posterCache')) || {};
+    const bookCoverCache = JSON.parse(localStorage.getItem('bookCoverCache')) || {};
+
+    const mainForm = document.getElementById('main-form');
+    const itemIdInput = document.getElementById('item-id');
     const titleInput = document.getElementById('title');
     const genreInput = document.getElementById('genre');
     const directorInput = document.getElementById('director');
     const yearInput = document.getElementById('year');
-    const whereInput = document.getElementById('where');
+    const authorInput = document.getElementById('author');
+    const publisherInput = document.getElementById('publisher');
+    const editionInput = document.getElementById('edition');
     const dateInput = document.getElementById('date');
+    const whereInput = document.getElementById('where');
     const seenInput = document.getElementById('seen');
     const showUnseenCheckbox = document.getElementById('show-unseen');
-    const mainHeading = document.getElementById('main-heading');
+    const showSeenCheckbox = document.getElementById('show-seen');
+    const btnToggleDetails = document.getElementById('btn-toggle-details');
+    
     const formTitle = document.getElementById('form-title');
     const btnSubmit = document.getElementById('btn-submit');
     const btnCancel = document.getElementById('btn-cancel');
     const filterColumnSelect = document.getElementById('filter-column');
     const filterValueSelect = document.getElementById('filter-value');
+    const syncStatus = document.getElementById('sync-status');
 
-    function saveToLocalStorage() { localStorage.setItem('movies', JSON.stringify(movies)); }
+    const FULL_MONTH_NAMES = [
+        "JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL", "MAIO", "JUNHO",
+        "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"
+    ];
 
-    // Controla o estado de Data E Onde com base na seleção de "Visto"
+    const ENGLISH_MONTH_MAP = {
+        jan: 0, january: 0,
+        feb: 1, february: 1,
+        mar: 2, march: 2,
+        apr: 3, april: 3,
+        may: 4,
+        jun: 5, june: 5,
+        jul: 6, july: 6,
+        aug: 7, august: 7,
+        sep: 8, sept: 8, september: 8,
+        oct: 9, october: 9,
+        nov: 10, november: 10,
+        dec: 11, december: 11
+    };
+
+    function toggleCollapsible(bodyId, iconId) {
+        const body = document.getElementById(bodyId);
+        const icon = document.getElementById(iconId);
+        const isHidden = body.style.display === 'none';
+        body.style.display = isHidden ? 'block' : 'none';
+        if (icon) icon.textContent = isHidden ? '−' : '+';
+    }
+
+    function openCollapsible(bodyId, iconId) {
+        const body = document.getElementById(bodyId);
+        const icon = document.getElementById(iconId);
+        body.style.display = 'block';
+        if (icon) icon.textContent = '−';
+    }
+
+    /* Interpreta qualquer formato de data (YYYY-MM-DD, DD/MM/YYYY, ISO com T/Z, ou string Date do Sheets) */
+    function normalizeDateParts(dateStr) {
+        if (!dateStr) return null;
+        if (dateStr instanceof Date && !isNaN(dateStr.getTime())) {
+            return {
+                year: dateStr.getUTCFullYear(),
+                monthIndex: dateStr.getUTCMonth(),
+                day: dateStr.getUTCDate()
+            };
+        }
+
+        let str = String(dateStr).trim();
+        if (!str) return null;
+
+        // 1. Formato ISO com timestamp (ex: 2026-03-15T03:00:00.000Z)
+        const isoMatch = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+        if (isoMatch) {
+            const year = parseInt(isoMatch[1], 10);
+            const month = parseInt(isoMatch[2], 10);
+            const day = parseInt(isoMatch[3], 10);
+            if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+                return { year, monthIndex: month - 1, day };
+            }
+        }
+
+        // 2. Formato brasileiro DD/MM/YYYY ou DD-MM-YYYY
+        const brMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+        if (brMatch) {
+            const day = parseInt(brMatch[1], 10);
+            const month = parseInt(brMatch[2], 10);
+            const year = parseInt(brMatch[3], 10);
+            if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+                return { year, monthIndex: month - 1, day };
+            }
+        }
+
+        // 3. Formato string padrão do Google Apps Script (ex: "Sun Mar 15 2026 00:00:00 GMT-0300")
+        const jsDateTextMatch = str.match(/^[A-Za-z]{3}\s+([A-Za-z]{3,9})\s+(\d{1,2})\s+(\d{4})/);
+        if (jsDateTextMatch) {
+            const monthName = jsDateTextMatch[1].toLowerCase();
+            const day = parseInt(jsDateTextMatch[2], 10);
+            const year = parseInt(jsDateTextMatch[3], 10);
+            if (ENGLISH_MONTH_MAP[monthName] !== undefined) {
+                return { year, monthIndex: ENGLISH_MONTH_MAP[monthName], day };
+            }
+        }
+
+        // 4. Fallback via objeto Date nativo
+        const parsed = new Date(str);
+        if (!isNaN(parsed.getTime())) {
+            return {
+                year: parsed.getFullYear(),
+                monthIndex: parsed.getMonth(),
+                day: parsed.getDate()
+            };
+        }
+
+        return null;
+    }
+
+    function formatDateToBR(dateStr) {
+        const p = normalizeDateParts(dateStr);
+        if (!p) return dateStr || '';
+        return `${String(p.day).padStart(2, '0')}/${String(p.monthIndex + 1).padStart(2, '0')}/${p.year}`;
+    }
+
+    function formatDateToISO(dateStr) {
+        const p = normalizeDateParts(dateStr);
+        if (!p) return dateStr || '';
+        return `${p.year}-${String(p.monthIndex + 1).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
+    }
+
+    function parseDateForSort(dateStr) {
+        const p = normalizeDateParts(dateStr);
+        if (!p) return 0;
+        return new Date(p.year, p.monthIndex, p.day).getTime() || 0;
+    }
+
+    function getYearFromDate(dateStr) {
+        const p = normalizeDateParts(dateStr);
+        return p ? String(p.year) : '';
+    }
+
+    function getMonthIndexFromDate(dateStr) {
+        const p = normalizeDateParts(dateStr);
+        return p ? p.monthIndex : -1;
+    }
+
+    /* Cálculo exato da cor na mesma escala da barra de avaliação (0 a 100) */
+    function getRatingColor(val) {
+        if (val === '' || val === undefined || val === null) return '#94a3b8';
+        let num = Number(val);
+        if (isNaN(num)) return '#94a3b8';
+        num = Math.max(0, Math.min(100, num));
+
+        const stops = [
+            { pos: 0,   r: 127, g: 29,  b: 29  }, // #7f1d1d
+            { pos: 20,  r: 239, g: 68,  b: 68  }, // #ef4444
+            { pos: 50,  r: 249, g: 115, b: 22  }, // #f97316
+            { pos: 80,  r: 34,  g: 197, b: 94  }, // #22c55e
+            { pos: 100, r: 20,  g: 83,  b: 45  }  // #14532d
+        ];
+
+        for (let i = 0; i < stops.length - 1; i++) {
+            if (num >= stops[i].pos && num <= stops[i+1].pos) {
+                const ratio = (num - stops[i].pos) / (stops[i+1].pos - stops[i].pos);
+                const r = Math.round(stops[i].r + ratio * (stops[i+1].r - stops[i].r));
+                const g = Math.round(stops[i].g + ratio * (stops[i+1].g - stops[i].g));
+                const b = Math.round(stops[i].b + ratio * (stops[i+1].b - stops[i].b));
+                return `rgb(${r}, ${g}, ${b})`;
+            }
+        }
+        return 'rgb(20, 83, 45)';
+    }
+
+    /* Busca ampliada de pôsteres de filmes (priorizando upload manual do usuário) */
+    async function fetchPosterUrl(movieOrTitle, yearArg) {
+        let movieObj = typeof movieOrTitle === 'object' && movieOrTitle !== null ? movieOrTitle : null;
+        let title = movieObj ? movieObj.title : movieOrTitle;
+        let year = movieObj ? movieObj.year : yearArg;
+
+        if (!movieObj && title) {
+            movieObj = movies.find(m => m.title === title && (!year || m.year == year));
+        }
+
+        if (movieObj && movieObj.customCover) {
+            return movieObj.customCover;
+        }
+
+        const cacheKey = `${(title || '').toLowerCase().trim()}_${year || ''}`;
+        if (posterCache[cacheKey]) {
+            return posterCache[cacheKey];
+        }
+
+        const queryTitle = encodeURIComponent((title || '').trim());
+        const queryYear = year ? `&y=${year}` : '';
+
+        const saveAndReturn = (url) => {
+            posterCache[cacheKey] = url;
+            try { localStorage.setItem('posterCache', JSON.stringify(posterCache)); } catch (e) {}
+            return url;
+        };
+
+        // Fonte 1: OMDb API
+        try {
+            let res = await fetch(`https://www.omdbapi.com/?t=${queryTitle}${queryYear}&apikey=d9e7b14b`);
+            let data = await res.json();
+            if (data && data.Response === "True" && data.Poster && data.Poster !== 'N/A') {
+                return saveAndReturn(data.Poster);
+            }
+            if (year) {
+                res = await fetch(`https://www.omdbapi.com/?t=${queryTitle}&apikey=d9e7b14b`);
+                data = await res.json();
+                if (data && data.Response === "True" && data.Poster && data.Poster !== 'N/A') {
+                    return saveAndReturn(data.Poster);
+                }
+            }
+        } catch (e) {}
+
+        // Fonte 2: iTunes Search API (Brasil e EUA)
+        for (const country of ['br', 'us']) {
+            try {
+                const res = await fetch(`https://itunes.apple.com/search?term=${queryTitle}&country=${country}&media=movie&entity=movie&limit=5`);
+                const data = await res.json();
+                if (data && data.results && data.results.length > 0) {
+                    const match = year 
+                        ? (data.results.find(r => r.releaseDate && r.releaseDate.startsWith(String(year))) || data.results[0])
+                        : data.results[0];
+                    if (match && match.artworkUrl100) {
+                        return saveAndReturn(match.artworkUrl100.replace('100x100bb.jpg', '600x600bb.jpg'));
+                    }
+                }
+            } catch (e) {}
+        }
+
+        // Fonte 3: IMDb Suggestion JSONP/API
+        try {
+            const firstChar = (title || '').trim().toLowerCase().charAt(0).replace(/[^a-z0-9]/g, 'x') || 'x';
+            const res = await fetch(`https://v3.sg.media-imdb.com/suggestion/${firstChar}/${queryTitle}.json`);
+            const data = await res.json();
+            if (data && data.d && data.d.length > 0) {
+                const match = data.d.find(item => item.i && item.i.imageUrl && (!year || String(item.y) === String(year)))
+                           || data.d.find(item => item.i && item.i.imageUrl);
+                if (match && match.i && match.i.imageUrl) {
+                    return saveAndReturn(match.i.imageUrl);
+                }
+            }
+        } catch (e) {}
+
+        // Fonte 4: Wikipedia (PT e EN)
+        for (const lang of ['pt', 'en']) {
+            try {
+                const suffix = lang === 'pt' ? ' filme' : ' film';
+                const res = await fetch(`https://${lang}.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(title + suffix)}&gsrlimit=2&prop=pageimages&piprop=original|thumbnail&pithumbsize=500&format=json&origin=*`);
+                const data = await res.json();
+                if (data && data.query && data.query.pages) {
+                    const pages = Object.values(data.query.pages);
+                    for (const p of pages) {
+                        const imgSrc = (p.original && p.original.source) || (p.thumbnail && p.thumbnail.source);
+                        if (imgSrc && !imgSrc.endsWith('.svg')) {
+                            return saveAndReturn(imgSrc);
+                        }
+                    }
+                }
+            } catch (e) {}
+        }
+
+        // Fonte 5: TVMaze API
+        try {
+            const res = await fetch(`https://api.tvmaze.com/singlesearch/shows?q=${queryTitle}`);
+            const data = await res.json();
+            if (data && data.image && (data.image.original || data.image.medium)) {
+                return saveAndReturn(data.image.original || data.image.medium);
+            }
+        } catch (e) {}
+
+        // Fallback SVG
+        const cleanTitle = (title || '').replace(/[<>&'"]/g, '');
+        const svgContent = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450" viewBox="0 0 300 450">
+            <rect width="300" height="450" fill="#2b2d42"/>
+            <rect x="15" y="15" width="270" height="420" fill="none" stroke="#8d99ae" stroke-width="2" stroke-dasharray="6"/>
+            <text x="150" y="210" font-family="Segoe UI, sans-serif" font-size="24" font-weight="bold" fill="#ffffff" text-anchor="middle">🎬</text>
+            <text x="150" y="245" font-family="Segoe UI, sans-serif" font-size="15" font-weight="bold" fill="#ffffff" text-anchor="middle">${cleanTitle}</text>
+        </svg>`;
+        return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgContent)}`;
+    }
+
+    /* Busca de capas de livros (priorizando upload manual do usuário) */
+    async function fetchBookCoverUrl(book) {
+        if (book.customCover) {
+            return book.customCover;
+        }
+
+        const cacheKey = `${(book.title || '').toLowerCase()}_${(book.author || '').toLowerCase()}_${(book.publisher || '').toLowerCase()}_${(book.edition || '').toLowerCase()}`;
+        if (bookCoverCache[cacheKey]) {
+            return bookCoverCache[cacheKey];
+        }
+
+        const saveBookCache = (url) => {
+            bookCoverCache[cacheKey] = url;
+            try { localStorage.setItem('bookCoverCache', JSON.stringify(bookCoverCache)); } catch (e) {}
+            return url;
+        };
+
+        const title = (book.title || '').trim();
+        const author = (book.author || '').trim();
+        const publisher = (book.publisher || '').trim();
+        const edition = (book.edition || '').trim();
+
+        const queries = [];
+        let qFull = `intitle:${title}`;
+        if (author) qFull += `+inauthor:${author}`;
+        if (publisher) qFull += `+inpublisher:${publisher}`;
+        if (edition) qFull += `+${edition}`;
+        queries.push(qFull);
+
+        if (publisher || edition) {
+            let qMid = `intitle:${title}`;
+            if (author) qMid += `+inauthor:${author}`;
+            queries.push(qMid);
+        }
+        queries.push(`${title} ${author} ${publisher}`.trim());
+
+        for (const q of queries) {
+            try {
+                const res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=5`);
+                const data = await res.json();
+                if (data && data.items && data.items.length > 0) {
+                    const match = data.items.find(it => {
+                        const info = it.volumeInfo || {};
+                        const hasImg = info.imageLinks && (info.imageLinks.thumbnail || info.imageLinks.smallThumbnail);
+                        if (!hasImg) return false;
+                        if (publisher && info.publisher && info.publisher.toLowerCase().includes(publisher.toLowerCase())) return true;
+                        return false;
+                    }) || data.items.find(it => it.volumeInfo && it.volumeInfo.imageLinks && (it.volumeInfo.imageLinks.thumbnail || it.volumeInfo.imageLinks.smallThumbnail));
+
+                    if (match) {
+                        let imgUrl = match.volumeInfo.imageLinks.thumbnail || match.volumeInfo.imageLinks.smallThumbnail;
+                        imgUrl = imgUrl.replace('http://', 'https://').replace('&edge=curl', '').replace('zoom=1', 'zoom=2');
+                        return saveBookCache(imgUrl);
+                    }
+                }
+            } catch (e) {}
+        }
+
+        try {
+            const olUrl = `https://openlibrary.org/search.json?title=${encodeURIComponent(title)}${author ? `&author=${encodeURIComponent(author)}` : ''}&limit=5`;
+            const res = await fetch(olUrl);
+            const data = await res.json();
+            if (data && data.docs && data.docs.length > 0) {
+                const doc = data.docs.find(d => d.cover_i && publisher && d.publisher && d.publisher.some(p => p.toLowerCase().includes(publisher.toLowerCase())))
+                         || data.docs.find(d => d.cover_i);
+                if (doc && doc.cover_i) {
+                    return saveBookCache(`https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg`);
+                }
+            }
+        } catch (e) {}
+
+        const cleanTitle = title.replace(/[<>&'"]/g, '');
+        const svgContent = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450" viewBox="0 0 300 450">
+            <rect width="300" height="450" fill="#2b2d42"/>
+            <rect x="15" y="15" width="270" height="420" fill="none" stroke="#8d99ae" stroke-width="2" stroke-dasharray="6"/>
+            <text x="150" y="210" font-family="Segoe UI, sans-serif" font-size="24" font-weight="bold" fill="#ffffff" text-anchor="middle">📚</text>
+            <text x="150" y="245" font-family="Segoe UI, sans-serif" font-size="14" font-weight="bold" fill="#ffffff" text-anchor="middle">${cleanTitle}</text>
+        </svg>`;
+        return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgContent)}`;
+    }
+
+    /* Upload manual unificado para pôsteres de filmes e capas de livros */
+    function triggerCoverUpload(type, id) {
+        currentUploadingItem = { type, id };
+        const input = document.getElementById('cover-upload-input');
+        input.value = '';
+        input.click();
+    }
+
+    document.getElementById('cover-upload-input').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file || !currentUploadingItem) return;
+
+        const { type, id } = currentUploadingItem;
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            const img = new Image();
+            img.onload = function() {
+                const canvas = document.createElement('canvas');
+                const maxW = 360;
+                const scale = Math.min(1, maxW / img.width);
+                canvas.width = img.width * scale;
+                canvas.height = img.height * scale;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.8);
+
+                if (type === 'movie') {
+                    let updatedMovie = null;
+                    movies = movies.map(m => {
+                        if (m.id === id) {
+                            updatedMovie = { ...m, customCover: compressedDataUrl };
+                            return updatedMovie;
+                        }
+                        return m;
+                    });
+                    localStorage.setItem('movies', JSON.stringify(movies));
+                    if (updatedMovie) sendToGoogleSheets("save", "movie", updatedMovie);
+                    updateTopCarousel();
+                    if (document.getElementById('retrospective-section').classList.contains('active')) {
+                        renderRetrospectiveData();
+                    }
+                } else {
+                    let updatedBook = null;
+                    books = books.map(b => {
+                        if (b.id === id) {
+                            updatedBook = { ...b, customCover: compressedDataUrl };
+                            return updatedBook;
+                        }
+                        return b;
+                    });
+                    localStorage.setItem('books', JSON.stringify(books));
+                    if (updatedBook) sendToGoogleSheets("save", "book", updatedBook);
+                    updateTopCarousel();
+                    if (document.getElementById('books-history-section').classList.contains('active')) {
+                        renderBooksHistoryData();
+                    }
+                }
+            };
+            img.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+
+    function loadFromGoogleSheets() {
+        syncStatus.textContent = "Baixando dados da nuvem...";
+        fetch(GOOGLE_SCRIPT_URL)
+            .then(res => res.json())
+            .then(data => {
+                if (data.movies) movies = data.movies;
+                if (data.books) books = data.books;
+                localStorage.setItem('movies', JSON.stringify(movies));
+                localStorage.setItem('books', JSON.stringify(books));
+                renderList();
+                if (filterColumnSelect.value !== 'all') updateFilterValuesSelect();
+                syncStatus.textContent = "Sincronizado";
+            })
+            .catch(err => {
+                console.error("Erro ao sincronizar leitura:", err);
+                syncStatus.textContent = "Modo Offline (LocalStorage)";
+            });
+    }
+
+    function switchTab(tab) {
+        currentTab = tab;
+        document.getElementById('tab-movies').classList.toggle('active', tab === 'movies');
+        document.getElementById('tab-books').classList.toggle('active', tab === 'books');
+        
+        document.querySelectorAll('.variant-movie').forEach(el => el.style.display = tab === 'movies' ? 'flex' : 'none');
+        document.querySelectorAll('.variant-book').forEach(el => el.style.display = tab === 'books' ? 'flex' : 'none');
+        
+        if (btnToggleDetails) {
+            btnToggleDetails.style.display = tab === 'movies' ? 'inline-block' : 'none';
+        }
+
+        if (tab === 'movies') {
+            document.getElementById('lbl-title').textContent = "Filme";
+            document.getElementById('lbl-seen').textContent = "Visto";
+            document.getElementById('lbl-checkbox-unseen').textContent = "Filmes que quero ver";
+            document.getElementById('lbl-checkbox-seen').textContent = "Filmes vistos";
+            document.getElementById('list-section-title').textContent = "LISTA DE FILMES";
+            seenInput.innerHTML = '<option value="false">Quero ver</option><option value="true">Visto</option>';
+        } else {
+            document.getElementById('lbl-title').textContent = "Livro";
+            document.getElementById('lbl-seen').textContent = "Lido";
+            document.getElementById('lbl-checkbox-unseen').textContent = "Livros que quero ler";
+            document.getElementById('lbl-checkbox-seen').textContent = "Livros lidos";
+            document.getElementById('list-section-title').textContent = "LISTA DE LIVROS";
+            seenInput.innerHTML = '<option value="false">Quero ler</option><option value="true">Lido</option>';
+        }
+
+        showUnseenCheckbox.checked = false;
+        showSeenCheckbox.checked = false;
+        resetForm();
+        setupFilterColumns();
+        renderList();
+    }
+
+    function toggleMovieDetails() {
+        showMovieDetails = !showMovieDetails;
+        if (btnToggleDetails) {
+            btnToggleDetails.textContent = showMovieDetails ? 'Ocultar detalhes' : 'Exibir detalhes';
+        }
+        renderList();
+    }
+
+    function setupFilterColumns() {
+        if (currentTab === 'movies') {
+            filterColumnSelect.innerHTML = `
+                <option value="all">Mostrar Todos</option>
+                <option value="genre">Gênero</option>
+                <option value="director">Direção</option>
+                <option value="year">Lançamento</option>
+                <option value="seen">Visto</option>
+                <option value="date">Data (Ano)</option>
+                <option value="where">Onde</option>
+                <option value="rating">Avaliar</option>
+            `;
+        } else {
+            filterColumnSelect.innerHTML = `
+                <option value="all">Mostrar Todos</option>
+                <option value="author">Autor</option>
+                <option value="publisher">Editora</option>
+                <option value="edition">Edição</option>
+                <option value="seen">Lido</option>
+                <option value="date">Data (Ano)</option>
+            `;
+        }
+        filterValueSelect.innerHTML = '<option value="">Selecione uma opção...</option>';
+        filterValueSelect.disabled = true;
+    }
+
     function toggleFormInputs() {
         if (seenInput.value === 'false') {
-            dateInput.disabled = true;
-            dateInput.value = '';
-            whereInput.disabled = true;
-            whereInput.value = '';
+            dateInput.disabled = true; dateInput.value = '';
+            if (currentTab === 'movies') {
+                whereInput.disabled = true; whereInput.value = '';
+            }
         } else {
             dateInput.disabled = false;
-            whereInput.disabled = false;
+            if (currentTab === 'movies') {
+                whereInput.disabled = false;
+            }
         }
     }
 
-    function handleUnseenCheckbox() {
-        mainHeading.textContent = showUnseenCheckbox.checked ? "Filmes que quero ver" : "FILMES";
-        renderMovies();
+    function handleUnseenCheckbox() { 
+        if (showUnseenCheckbox.checked) showSeenCheckbox.checked = false;
+        renderList(); 
+    }
+    
+    function handleSeenCheckbox() { 
+        if (showSeenCheckbox.checked) showUnseenCheckbox.checked = false;
+        renderList(); 
     }
 
     function updateFilterValuesSelect() {
         const column = filterColumnSelect.value;
-        
         if (column === 'all') {
             filterValueSelect.innerHTML = '<option value="">Selecione uma opção...</option>';
             filterValueSelect.disabled = true;
-            renderMovies();
+            renderList();
             return;
         }
 
         filterValueSelect.disabled = false;
         const uniqueValues = new Set();
+        const currentList = currentTab === 'movies' ? movies : books;
 
-        movies.forEach(movie => {
-            let val = movie[column];
+        currentList.forEach(item => {
+            let val = item[column];
             if (column === 'seen') {
-                val = movie.seen ? 'Visto' : 'Quero ver';
+                if (currentTab === 'movies') val = item.seen ? 'Visto' : 'Quero ver';
+                else val = item.seen ? 'Lido' : 'Quero ler';
+            }
+            if (column === 'date') {
+                val = getYearFromDate(item.date);
             }
             if (val !== undefined && val !== null && val !== '') {
                 uniqueValues.add(val.toString());
@@ -401,223 +1594,850 @@
         });
 
         const sortedValues = Array.from(uniqueValues).sort((a, b) => a.localeCompare(b, undefined, {numeric: true, sensitivity: 'base'}));
-        
         filterValueSelect.innerHTML = '<option value="all_values">Todos os valores de ' + filterColumnSelect.options[filterColumnSelect.selectedIndex].text + '</option>';
         
         sortedValues.forEach(val => {
             const opt = document.createElement('option');
-            opt.value = val;
-            opt.textContent = val;
+            opt.value = val; opt.textContent = val;
             filterValueSelect.appendChild(opt);
         });
 
-        renderMovies();
+        renderList();
     }
 
     function changeRating(id, ratingValue) {
-        let updatedMovie = null;
+        let updated = null;
         movies = movies.map(m => {
-            if (m.id === id) {
-                updatedMovie = { ...m, rating: ratingValue };
-                return updatedMovie;
-            }
+            if (m.id === id) { updated = { ...m, rating: Number(ratingValue) }; return updated; }
             return m;
         });
-        saveToLocalStorage();
-        if (updatedMovie) sendToGoogleSheets("save", updatedMovie); // Sincronização Automática da Nota
+        localStorage.setItem('movies', JSON.stringify(movies));
+        if (updated) sendToGoogleSheets("save", "movie", updated);
+        if (filterColumnSelect.value === 'rating') updateFilterValuesSelect();
+    }
+
+    /* Atualiza o carrossel do topo tanto para Últimos Vistos (Filmes) quanto para Últimos Lidos (Livros) */
+    function updateTopCarousel() {
+        const block = document.getElementById('recent-posters-block');
+        const header = document.getElementById('recent-posters-header');
+        const gallery = document.getElementById('posters-gallery');
+        const retroLinkBlock = document.getElementById('retro-link-block');
         
-        if (filterColumnSelect.value === 'rating') {
-            updateFilterValuesSelect();
+        if (currentTab === 'movies') {
+            header.textContent = 'Últimos Vistos';
+            const seenMovies = movies
+                .filter(m => m.seen)
+                .sort((a, b) => parseDateForSort(b.date) - parseDateForSort(a.date));
+            
+            if (retroLinkBlock) {
+                retroLinkBlock.style.display = seenMovies.length > 0 ? 'block' : 'none';
+            }
+
+            const topSeenMovies = seenMovies.slice(0, 10);
+            if (topSeenMovies.length === 0) {
+                block.style.display = 'none';
+                return;
+            }
+            
+            block.style.display = 'block';
+            gallery.innerHTML = '';
+            
+            topSeenMovies.forEach(movie => {
+                const card = document.createElement('div');
+                card.className = 'poster-card';
+
+                const imgWrapper = document.createElement('div');
+                imgWrapper.className = 'poster-img-wrapper';
+                imgWrapper.onclick = () => triggerCoverUpload('movie', movie.id);
+
+                const titleLabel = document.createElement('div');
+                titleLabel.className = 'poster-card-title';
+                titleLabel.textContent = movie.title;
+                
+                fetchPosterUrl(movie).then(url => {
+                    const img = document.createElement('img');
+                    img.src = url;
+                    img.alt = movie.title;
+                    img.onerror = function() {
+                        this.onerror = null;
+                        const cleanTitle = movie.title.replace(/[<>&'"]/g, '');
+                        this.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450" viewBox="0 0 300 450"><rect width="300" height="450" fill="#2b2d42"/><text x="150" y="215" font-family="Segoe UI, sans-serif" font-size="24" fill="#fff" text-anchor="middle">🎬</text><text x="150" y="245" font-family="Segoe UI, sans-serif" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">${cleanTitle}</text></svg>`)}`;
+                    };
+                    imgWrapper.appendChild(img);
+                });
+
+                card.appendChild(imgWrapper);
+                card.appendChild(titleLabel);
+                gallery.appendChild(card);
+            });
+        } else {
+            header.textContent = 'Últimos Lidos';
+            const readBooks = books
+                .filter(b => b.seen)
+                .sort((a, b) => parseDateForSort(b.date) - parseDateForSort(a.date));
+
+            if (retroLinkBlock) {
+                retroLinkBlock.style.display = readBooks.length > 0 ? 'block' : 'none';
+            }
+
+            const topReadBooks = readBooks.slice(0, 10);
+            if (topReadBooks.length === 0) {
+                block.style.display = 'none';
+                return;
+            }
+
+            block.style.display = 'block';
+            gallery.innerHTML = '';
+
+            topReadBooks.forEach(book => {
+                const card = document.createElement('div');
+                card.className = 'poster-card';
+
+                const imgWrapper = document.createElement('div');
+                imgWrapper.className = 'poster-img-wrapper';
+                imgWrapper.onclick = () => triggerCoverUpload('book', book.id);
+
+                const titleLabel = document.createElement('div');
+                titleLabel.className = 'poster-card-title';
+                titleLabel.textContent = book.title;
+
+                fetchBookCoverUrl(book).then(url => {
+                    const img = document.createElement('img');
+                    img.src = url;
+                    img.alt = book.title;
+                    img.onerror = function() {
+                        this.onerror = null;
+                        const cleanTitle = (book.title || '').replace(/[<>&'"]/g, '');
+                        this.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450" viewBox="0 0 300 450"><rect width="300" height="450" fill="#2b2d42"/><text x="150" y="215" font-family="Segoe UI, sans-serif" font-size="24" fill="#fff" text-anchor="middle">📚</text><text x="150" y="245" font-family="Segoe UI, sans-serif" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">${cleanTitle}</text></svg>`)}`;
+                    };
+                    imgWrapper.appendChild(img);
+                });
+
+                card.appendChild(imgWrapper);
+                card.appendChild(titleLabel);
+                gallery.appendChild(card);
+            });
         }
     }
 
-    function renderMovies() {
-        const tbody = document.getElementById('movies-list');
+    function openHistory() {
+        document.querySelector('.container > header').style.display = 'none';
+        document.getElementById('form-collapsible-section').style.display = 'none';
+        document.getElementById('list-collapsible-section').style.display = 'none';
+        document.getElementById('recent-posters-block').style.display = 'none';
+        document.getElementById('retro-link-block').style.display = 'none';
+
+        if (currentTab === 'movies') {
+            document.getElementById('retrospective-section').classList.add('active');
+
+            const yearsSet = new Set();
+            movies.forEach(m => {
+                if (m.seen && m.date) {
+                    const yr = getYearFromDate(m.date);
+                    if (yr) yearsSet.add(yr);
+                }
+            });
+
+            const retroYearSelect = document.getElementById('retro-year-select');
+            retroYearSelect.innerHTML = '';
+            Array.from(yearsSet).sort().reverse().forEach(yr => {
+                const opt = document.createElement('option');
+                opt.value = yr;
+                opt.textContent = yr;
+                retroYearSelect.appendChild(opt);
+            });
+
+            renderRetrospectiveData();
+        } else {
+            document.getElementById('books-history-section').classList.add('active');
+
+            const yearsSet = new Set();
+            books.forEach(b => {
+                if (b.seen) {
+                    const yr = b.date ? getYearFromDate(b.date) : 'Sem data';
+                    if (yr) yearsSet.add(yr);
+                }
+            });
+
+            const booksYearSelect = document.getElementById('books-year-select');
+            booksYearSelect.innerHTML = '<option value="all">Todos os anos</option>';
+            Array.from(yearsSet).filter(y => y !== 'Sem data').sort().reverse().forEach(yr => {
+                const opt = document.createElement('option');
+                opt.value = yr;
+                opt.textContent = yr;
+                booksYearSelect.appendChild(opt);
+            });
+            if (yearsSet.has('Sem data')) {
+                const opt = document.createElement('option');
+                opt.value = 'Sem data';
+                opt.textContent = 'Sem data';
+                booksYearSelect.appendChild(opt);
+            }
+
+            renderBooksHistoryData();
+        }
+    }
+
+    function closeHistory() {
+        document.querySelector('.container > header').style.display = 'flex';
+        document.getElementById('form-collapsible-section').style.display = 'block';
+        document.getElementById('list-collapsible-section').style.display = 'block';
+        document.getElementById('retro-link-block').style.display = 'block';
+
+        document.getElementById('retrospective-section').classList.remove('active');
+        document.getElementById('books-history-section').classList.remove('active');
+        updateTopCarousel();
+    }
+
+    /* Atualiza o mês exibido no cabeçalho conforme o primeiro card visível à esquerda do carrossel */
+    function updateCarouselLeftmostMonth(gallery, headerEl, fallbackText) {
+        if (!gallery || !headerEl) return;
+        const cards = Array.from(gallery.querySelectorAll('.poster-card'));
+        if (cards.length === 0) {
+            headerEl.textContent = fallbackText;
+            return;
+        }
+        const galleryLeft = gallery.getBoundingClientRect().left;
+        let leftmostCard = cards[0];
+        for (const card of cards) {
+            const rect = card.getBoundingClientRect();
+            // Considera como primeiro card visível à esquerda o que tem pelo menos 25% da largura dentro da área visível
+            if (rect.right > galleryLeft + (rect.width * 0.25)) {
+                leftmostCard = card;
+                break;
+            }
+        }
+        const mIdx = leftmostCard.dataset.monthIndex !== undefined ? Number(leftmostCard.dataset.monthIndex) : -1;
+        if (mIdx >= 0 && mIdx <= 11) {
+            headerEl.textContent = FULL_MONTH_NAMES[mIdx];
+        } else {
+            headerEl.textContent = fallbackText;
+        }
+    }
+
+    function renderRetrospectiveData() {
+        const selectedYear = document.getElementById('retro-year-select').value;
+        const yearMovies = movies
+            .filter(m => m.seen && m.date && getYearFromDate(m.date) === selectedYear)
+            .sort((a, b) => parseDateForSort(a.date) - parseDateForSort(b.date));
+
+        const gallery = document.getElementById('retro-posters-gallery');
+        const headerEl = document.getElementById('retro-carousel-header');
+        gallery.innerHTML = '';
+        gallery.scrollLeft = 0;
+
+        yearMovies.forEach(movie => {
+            const card = document.createElement('div');
+            card.className = 'poster-card';
+            card.dataset.date = movie.date;
+            card.style.flex = window.innerWidth <= 600 ? '0 0 calc((100% - 24px) / 2.2)' : '0 0 calc((100% - 48px) / 4)';
+
+            const mIdx = getMonthIndexFromDate(movie.date);
+            if (mIdx >= 0) {
+                card.dataset.monthIndex = mIdx;
+            }
+            
+            const imgWrapper = document.createElement('div');
+            imgWrapper.className = 'poster-img-wrapper';
+            imgWrapper.onclick = () => triggerCoverUpload('movie', movie.id);
+
+            const titleLabel = document.createElement('div');
+            titleLabel.className = 'poster-card-title';
+            titleLabel.textContent = movie.title;
+
+            fetchPosterUrl(movie).then(url => {
+                const img = document.createElement('img');
+                img.src = url;
+                img.alt = movie.title;
+                imgWrapper.appendChild(img);
+            });
+
+            card.appendChild(imgWrapper);
+            card.appendChild(titleLabel);
+            gallery.appendChild(card);
+        });
+
+        // Define o mês inicial com base no primeiro filme à esquerda
+        updateCarouselLeftmostMonth(gallery, headerEl, "FILMES ASSISTIDOS");
+        requestAnimationFrame(() => updateCarouselLeftmostMonth(gallery, headerEl, "FILMES ASSISTIDOS"));
+
+        gallery.onscroll = function() {
+            updateCarouselLeftmostMonth(gallery, headerEl, "FILMES ASSISTIDOS");
+        };
+
+        const monthsNames = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
+        const monthCounts = Array(12).fill(0);
+        yearMovies.forEach(m => {
+            const monthIndex = getMonthIndexFromDate(m.date);
+            if (monthIndex >= 0 && monthIndex <= 11) {
+                monthCounts[monthIndex]++;
+            }
+        });
+
+        const monthsContainer = document.getElementById('retro-months-list');
+        monthsContainer.innerHTML = '';
+        
+        const col1Months = [0, 1, 2, 3, 4, 5];
+        const col2Months = [6, 7, 8, 9, 10, 11];
+        
+        let monthsHtml = '<div style="display:flex; flex-direction:column; gap:8px;">';
+        col1Months.forEach(idx => {
+            monthsHtml += `<div class="month-item"><span>${monthsNames[idx]}</span> <strong>${monthCounts[idx]}</strong></div>`;
+        });
+        monthsHtml += '</div><div style="display:flex; flex-direction:column; gap:8px;">';
+        col2Months.forEach(idx => {
+            monthsHtml += `<div class="month-item"><span>${monthsNames[idx]}</span> <strong>${monthCounts[idx]}</strong></div>`;
+        });
+        monthsHtml += '</div>';
+        monthsContainer.innerHTML = monthsHtml;
+
+        const genreCounts = {};
+        yearMovies.forEach(m => {
+            if (m.genre) {
+                genreCounts[m.genre] = (genreCounts[m.genre] || 0) + 1;
+            }
+        });
+        const sortedGenres = Object.entries(genreCounts).sort((a, b) => b[1] - a[1]).slice(0, 3);
+        const genresDiv = document.getElementById('retro-top-genres');
+        genresDiv.innerHTML = sortedGenres.length ? sortedGenres.map(([genre, count], i) => `
+            <div class="month-item" style="margin-bottom: 8px;">
+                <span>${i+1}. ${genre}</span> <strong>${count} filme(s)</strong>
+            </div>
+        `).join('') : '<p style="font-size:13px; color:#64748b;">Nenhum gênero registrado.</p>';
+
+        const ratedMovies = yearMovies.filter(m => m.rating !== '' && m.rating !== undefined && m.rating !== null);
+        
+        const bestSorted = [...ratedMovies].sort((a, b) => {
+            if (Number(b.rating) !== Number(a.rating)) return Number(b.rating) - Number(a.rating);
+            return parseDateForSort(a.date) - parseDateForSort(b.date);
+        }).slice(0, 5);
+
+        const worstSorted = [...ratedMovies].sort((a, b) => {
+            if (Number(a.rating) !== Number(b.rating)) return Number(a.rating) - Number(b.rating);
+            return parseDateForSort(a.date) - parseDateForSort(b.date);
+        }).slice(0, 5);
+
+        const bestList = document.getElementById('retro-best-movies');
+        bestList.innerHTML = bestSorted.length ? bestSorted.map(m => `<li><span>${m.title}</span> <span class="rating-color-dot" style="background-color:${getRatingColor(m.rating)};"></span></li>`).join('') : '<li style="color:#64748b;">Sem avaliações</li>';
+
+        const worstList = document.getElementById('retro-worst-movies');
+        worstList.innerHTML = worstSorted.length ? worstSorted.map(m => `<li><span>${m.title}</span> <span class="rating-color-dot" style="background-color:${getRatingColor(m.rating)};"></span></li>`).join('') : '<li style="color:#64748b;">Sem avaliações</li>';
+
+        const validWhereOptions = ["Cinema", "Streaming", "TV", "DVD", "Outros"];
+        const whereCounts = { Cinema: 0, Streaming: 0, TV: 0, DVD: 0, Outros: 0 };
+        
+        yearMovies.forEach(m => {
+            if (m.where) {
+                if (validWhereOptions.includes(m.where)) {
+                    whereCounts[m.where]++;
+                } else {
+                    whereCounts["Outros"]++;
+                }
+            }
+        });
+        
+        const sortedWhere = Object.entries(whereCounts)
+            .filter(([_, count]) => count > 0)
+            .sort((a, b) => b[1] - a[1]);
+        
+        const whereDiv = document.getElementById('retro-top-where');
+        whereDiv.innerHTML = sortedWhere.length ? sortedWhere.map(([place, count], i) => `
+            <div class="month-item" style="margin-bottom: 8px;">
+                <span>${i+1}. ${place}</span> <strong>${count} vez(es)</strong>
+            </div>
+        `).join('') : '<p style="font-size:13px; color:#64748b;">Nenhum local registrado.</p>';
+    }
+
+    function renderBooksHistoryData() {
+        const selectedYear = document.getElementById('books-year-select').value;
+        let readBooks = books.filter(b => b.seen);
+
+        if (selectedYear && selectedYear !== 'all') {
+            if (selectedYear === 'Sem data') {
+                readBooks = readBooks.filter(b => !b.date);
+            } else {
+                readBooks = readBooks.filter(b => b.date && getYearFromDate(b.date) === selectedYear);
+            }
+        }
+
+        readBooks.sort((a, b) => parseDateForSort(a.date) - parseDateForSort(b.date));
+
+        const grid = document.getElementById('books-history-grid');
+        grid.innerHTML = '';
+
+        readBooks.forEach(book => {
+            const gridCard = document.createElement('div');
+            gridCard.className = 'book-grid-card';
+
+            const gridCover = document.createElement('div');
+            gridCover.className = 'book-grid-cover';
+            gridCover.onclick = () => triggerCoverUpload('book', book.id);
+
+            const gridTitle = document.createElement('div');
+            gridTitle.className = 'book-grid-title';
+            gridTitle.textContent = book.title || '-';
+
+            const gridAuthor = document.createElement('div');
+            gridAuthor.className = 'book-grid-author';
+            gridAuthor.textContent = book.author || '-';
+
+            gridCard.appendChild(gridCover);
+            gridCard.appendChild(gridTitle);
+            gridCard.appendChild(gridAuthor);
+            grid.appendChild(gridCard);
+
+            fetchBookCoverUrl(book).then(url => {
+                const img2 = document.createElement('img');
+                img2.src = url;
+                img2.alt = book.title;
+                gridCover.appendChild(img2);
+            });
+        });
+    }
+
+    async function shareAsImage() {
+        const selectedYear = document.getElementById('retro-year-select').value;
+        const yearMovies = movies.filter(m => m.seen && m.date && getYearFromDate(m.date) === selectedYear);
+        
+        const total = yearMovies.length;
+
+        const monthsNames = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
+        const monthCounts = Array(12).fill(0);
+        yearMovies.forEach(m => {
+            const monthIndex = getMonthIndexFromDate(m.date);
+            if (monthIndex >= 0 && monthIndex <= 11) monthCounts[monthIndex]++;
+        });
+
+        const genreCounts = {};
+        yearMovies.forEach(m => {
+            if (m.genre) genreCounts[m.genre] = (genreCounts[m.genre] || 0) + 1;
+        });
+        const sortedGenres = Object.entries(genreCounts).sort((a, b) => b[1] - a[1]).slice(0, 4);
+
+        const validWhereOptions = ["Cinema", "Streaming", "TV", "DVD", "Outros"];
+        const whereCounts = { Cinema: 0, Streaming: 0, TV: 0, DVD: 0, Outros: 0 };
+        yearMovies.forEach(m => {
+            if (m.where) {
+                const key = validWhereOptions.includes(m.where) ? m.where : "Outros";
+                whereCounts[key]++;
+            }
+        });
+        const sortedWhere = Object.entries(whereCounts).filter(([_, c]) => c > 0).sort((a, b) => b[1] - a[1]);
+
+        const ratedMovies = yearMovies.filter(m => m.rating !== '' && m.rating !== undefined && m.rating !== null);
+        const bestSorted = [...ratedMovies].sort((a, b) => Number(b.rating) - Number(a.rating)).slice(0, 3);
+        const worstSorted = [...ratedMovies].sort((a, b) => Number(a.rating) - Number(b.rating)).slice(0, 3);
+
+        const exportCard = document.createElement('div');
+        exportCard.style.position = 'absolute';
+        exportCard.style.left = '-9999px';
+        exportCard.style.width = '550px';
+        exportCard.style.padding = '30px';
+        exportCard.style.background = 'linear-gradient(135deg, #1e2022 0%, #2b2d42 100%)';
+        exportCard.style.color = '#ffffff';
+        exportCard.style.borderRadius = '16px';
+        exportCard.style.boxShadow = '0 10px 30px rgba(0,0,0,0.3)';
+
+        exportCard.innerHTML = `
+            <div style="text-align: center; margin-bottom: 20px;">
+                <h1 style="font-size: 26px; color: #2ec4b6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px;">FILMES - ${selectedYear}</h1>
+                <p style="font-size: 16px; color: #8d99ae; font-weight: bold;">Assisti ${total} filmes</p>
+            </div>
+
+            <div style="background: rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; margin-bottom: 15px;">
+                <h3 style="font-size: 13px; color: #2ec4b6; margin-bottom: 10px; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px;">FILMES / MÊS</h3>
+                <div style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; text-align: center;">
+                    ${monthsNames.map((m, idx) => `
+                        <div style="background: rgba(255,255,255,0.08); padding: 6px 2px; border-radius: 4px;">
+                            <div style="font-size: 10px; color: #8d99ae;">${m}</div>
+                            <div style="font-size: 13px; font-weight: bold;">${monthCounts[idx]}</div>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
+                <div style="background: rgba(255,255,255,0.05); padding: 15px; border-radius: 10px;">
+                    <h3 style="font-size: 13px; color: #2ec4b6; margin-bottom: 10px; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px;">TOP GÊNEROS</h3>
+                    ${sortedGenres.length ? sortedGenres.map(([g, c]) => `
+                        <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:6px;">
+                            <span style="color:#edf2f4;">${g}</span> <strong style="color:#2ec4b6;">${c}</strong>
+                        </div>
+                    `).join('') : '<div style="font-size:12px; color:#8d99ae;">Sem registros</div>'}
+                </div>
+
+                <div style="background: rgba(255,255,255,0.05); padding: 15px; border-radius: 10px;">
+                    <h3 style="font-size: 13px; color: #2ec4b6; margin-bottom: 10px; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px;">ONDE</h3>
+                    ${sortedWhere.length ? sortedWhere.map(([w, c]) => `
+                        <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:6px;">
+                            <span style="color:#edf2f4;">${w}</span> <strong style="color:#2ec4b6;">${c}</strong>
+                        </div>
+                    `).join('') : '<div style="font-size:12px; color:#8d99ae;">Sem registros</div>'}
+                </div>
+            </div>
+
+            <div style="background: rgba(255,255,255,0.05); padding: 15px; border-radius: 10px;">
+                <h3 style="font-size: 13px; color: #2ec4b6; margin-bottom: 10px; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px;">AVALIAÇÕES</h3>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <div>
+                        <div style="font-size: 11px; color: #8d99ae; margin-bottom: 5px; font-weight: bold;">MELHORES</div>
+                        ${bestSorted.length ? bestSorted.map(m => `
+                            <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; margin-bottom:4px;">
+                                <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:170px;">${m.title}</span>
+                                <span style="width:10px; height:10px; border-radius:50%; background-color:${getRatingColor(m.rating)}; display:inline-block;"></span>
+                            </div>
+                        `).join('') : '<div style="font-size:11px; color:#8d99ae;">-</div>'}
+                    </div>
+                    <div>
+                        <div style="font-size: 11px; color: #8d99ae; margin-bottom: 5px; font-weight: bold;">PIORES</div>
+                        ${worstSorted.length ? worstSorted.map(m => `
+                            <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; margin-bottom:4px;">
+                                <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:170px;">${m.title}</span>
+                                <span style="width:10px; height:10px; border-radius:50%; background-color:${getRatingColor(m.rating)}; display:inline-block;"></span>
+                            </div>
+                        `).join('') : '<div style="font-size:11px; color:#8d99ae;">-</div>'}
+                    </div>
+                </div>
+            </div>
+        `;
+
+        document.body.appendChild(exportCard);
+
+        try {
+            const canvas = await html2canvas(exportCard, { scale: 2 });
+            document.body.removeChild(exportCard);
+
+            canvas.toBlob(async (blob) => {
+                if (!blob) {
+                    alert("Não foi possível gerar a imagem.");
+                    return;
+                }
+
+                const fileName = `historico-filmes-${selectedYear}.png`;
+                const file = new File([blob], fileName, { type: 'image/png' });
+
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    try {
+                        await navigator.share({
+                            files: [file],
+                            title: `Meu Histórico de Filmes - ${selectedYear}`,
+                            text: `Confira os filmes que assisti em ${selectedYear}!`
+                        });
+                    } catch (shareErr) {
+                        if (shareErr.name !== 'AbortError') {
+                            console.error("Erro ao compartilhar nativamente:", shareErr);
+                        }
+                    }
+                } else {
+                    const link = document.createElement('a');
+                    link.download = fileName;
+                    link.href = URL.createObjectURL(blob);
+                    link.click();
+                    URL.revokeObjectURL(link.href);
+                }
+            }, 'image/png');
+
+        } catch (err) {
+            console.error("Erro ao gerar imagem:", err);
+            if (document.body.contains(exportCard)) document.body.removeChild(exportCard);
+            alert("Não foi possível gerar a imagem de compartilhamento.");
+        }
+    }
+
+    function renderList() {
+        const dataTable = document.getElementById('data-table');
+        const colgroup = document.getElementById('table-colgroup');
+        const headerRow = document.getElementById('table-header');
+        const tbody = document.getElementById('data-list');
         tbody.innerHTML = '';
+
         const column = filterColumnSelect.value;
         const filterVal = filterValueSelect.value;
         const showOnlyUnseen = showUnseenCheckbox.checked;
+        const showOnlySeen = showSeenCheckbox.checked;
+        
+        let currentList = currentTab === 'movies' ? [...movies] : [...books];
 
-        movies.forEach(movie => {
-            if (showOnlyUnseen && movie.seen) return;
+        if (currentTab === 'movies' && showOnlySeen) {
+            currentList.sort((a, b) => parseDateForSort(b.date) - parseDateForSort(a.date));
+        }
+
+        if (currentTab === 'movies') {
+            if (showMovieDetails) {
+                dataTable.classList.remove('movies-compact-table');
+                colgroup.innerHTML = '';
+                headerRow.innerHTML = `<th>Visto</th><th>Filme</th><th>Avaliação</th><th>Direção</th><th>Gênero</th><th>Lançamento</th><th>Data</th><th>Onde</th><th>Ações</th>`;
+            } else {
+                dataTable.classList.add('movies-compact-table');
+                colgroup.innerHTML = `
+                    <col class="col-w-seen">
+                    <col class="col-w-movie">
+                    <col class="col-w-rating">
+                    <col class="col-w-actions">
+                `;
+                headerRow.innerHTML = `<th class="col-seen">Visto</th><th class="col-movie">Filme</th><th class="col-rating">Avaliação</th><th class="col-actions">Ações</th>`;
+            }
+        } else {
+            dataTable.classList.remove('movies-compact-table');
+            colgroup.innerHTML = '';
+            headerRow.innerHTML = `<th>Livro</th><th>Autor</th><th>Editora</th><th>Edição</th><th>Lido</th><th>Data</th><th>Ações</th>`;
+        }
+
+        updateTopCarousel();
+
+        currentList.forEach(item => {
+            if (showOnlyUnseen && item.seen) return;
+            if (showOnlySeen && !item.seen) return;
 
             let matchesFilter = true;
-
             if (column !== 'all' && filterVal !== 'all_values' && filterVal !== '') {
-                let movieVal = movie[column];
+                let itemVal = item[column];
                 if (column === 'seen') {
-                    movieVal = movie.seen ? 'Visto' : 'Quero ver';
+                    if (currentTab === 'movies') itemVal = item.seen ? 'Visto' : 'Quero ver';
+                    else itemVal = item.seen ? 'Lido' : 'Quero ler';
                 }
-                movieVal = (movieVal || '').toString();
-                if (movieVal !== filterVal) {
-                    matchesFilter = false;
+                if (column === 'date') {
+                    itemVal = getYearFromDate(item.date);
                 }
+                itemVal = (itemVal || '').toString();
+                if (itemVal !== filterVal) matchesFilter = false;
             }
 
             if (!matchesFilter) return;
 
-            let ratingOptions = '<option value=""></option>';
-            for (let i = 1; i <= 10; i++) {
-                ratingOptions += `<option value="${i}" ${movie.rating == i ? 'selected' : ''}>${i}</option>`;
-            }
-
             const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td><strong>${movie.title || '-'}</strong></td>
-                <td>${movie.genre || '-'}</td>
-                <td>${movie.director || '-'}</td>
-                <td>${movie.year || '-'}</td>
-                <td>
-                    <span class="badge ${movie.seen ? 'badge-seen' : 'badge-not-seen'}" style="cursor:pointer;" onclick="toggleSeen(${movie.id})">
-                        ${movie.seen ? 'Visto' : 'Quero ver'}
-                    </span>
-                </td>
-                <td>${movie.seen ? (movie.date || '-') : '-'}</td>
-                <td>${movie.seen ? (movie.where || '-') : '-'}</td>
-                <td>
-                    <select class="select-rating" onchange="changeRating(${movie.id}, this.value)">
-                        ${ratingOptions}
-                    </select>
-                </td>
-                <td class="actions">
-                    <button class="btn btn-sm btn-edit" onclick="editMovie(${movie.id})">Editar</button>
-                    <button class="btn btn-sm btn-danger" onclick="deleteMovie(${movie.id})">Excluir</button>
-                </td>
-            `;
+
+            if (currentTab === 'movies') {
+                const hasRating = item.rating !== '' && item.rating !== undefined && item.rating !== null;
+                const sliderVal = hasRating ? item.rating : 50;
+                const thumbColor = getRatingColor(hasRating ? item.rating : '');
+                const sliderHtml = `
+                    <div class="rating-slider-wrapper">
+                        <input type="range" min="0" max="100" value="${sliderVal}" class="rating-slider"
+                            style="--thumb-color: ${thumbColor};"
+                            oninput="this.style.setProperty('--thumb-color', getRatingColor(this.value));"
+                            onchange="changeRating(${item.id}, this.value)">
+                    </div>
+                `;
+                
+                if (showMovieDetails) {
+                    tr.innerHTML = `
+                        <td><span class="badge ${item.seen ? 'badge-seen' : 'badge-not-seen'}" style="cursor:pointer;" onclick="toggleSeen(${item.id})">${item.seen ? 'Visto' : 'Quero ver'}</span></td>
+                        <td><strong>${item.title || '-'}</strong></td>
+                        <td>${sliderHtml}</td>
+                        <td>${item.director || '-'}</td>
+                        <td>${item.genre || '-'}</td>
+                        <td>${item.year || '-'}</td>
+                        <td>${item.seen ? formatDateToBR(item.date) : '-'}</td>
+                        <td>${item.seen ? (item.where || '-') : '-'}</td>
+                        <td class="actions">
+                            <button class="btn btn-sm btn-edit" onclick="editItem(${item.id})">Editar</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteItem(${item.id})">Excluir</button>
+                        </td>
+                    `;
+                } else {
+                    tr.innerHTML = `
+                        <td class="col-seen"><span class="badge ${item.seen ? 'badge-seen' : 'badge-not-seen'}" style="cursor:pointer;" onclick="toggleSeen(${item.id})">${item.seen ? 'Visto' : 'Quero ver'}</span></td>
+                        <td class="col-movie"><div class="movie-title-two-lines">${item.title || '-'}</div></td>
+                        <td class="col-rating">${sliderHtml}</td>
+                        <td class="col-actions">
+                            <div class="actions-stack">
+                                <button class="btn btn-sm btn-edit" onclick="editItem(${item.id})">Editar</button>
+                                <button class="btn btn-sm btn-danger" onclick="deleteItem(${item.id})">Excluir</button>
+                            </div>
+                        </td>
+                    `;
+                }
+            } else {
+                tr.innerHTML = `
+                    <td><strong>${item.title || '-'}</strong></td>
+                    <td>${item.author || '-'}</td>
+                    <td>${item.publisher || '-'}</td>
+                    <td>${item.edition || '-'}</td>
+                    <td><span class="badge ${item.seen ? 'badge-seen' : 'badge-not-seen'}" style="cursor:pointer;" onclick="toggleSeen(${item.id})">${item.seen ? 'Lido' : 'Quero ler'}</span></td>
+                    <td>${item.seen ? (formatDateToBR(item.date) || '-') : '-'}</td>
+                    <td class="actions">
+                        <button class="btn btn-sm btn-edit" onclick="editItem(${item.id})">Editar</button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteItem(${item.id})">Excluir</button>
+                    </td>
+                `;
+            }
             tbody.appendChild(tr);
         });
     }
 
     function toggleSeen(id) {
-        let updatedMovie = null;
-        movies = movies.map(m => {
-            if (m.id === id) {
-                const nextState = !m.seen;
-                let nextDate = m.date;
-                let nextWhere = m.where;
-                if (nextState === true) {
-                    const inputDate = prompt("Insira a data em que assistiu (AAAA-MM-DD) ou deixe em branco para a data de hoje:", new Date().toISOString().split('T')[0]);
-                    nextDate = inputDate !== null ? inputDate : m.date;
-                    
-                    const inputWhere = prompt("Onde você assistiu este filme?", m.where || "");
-                    nextWhere = inputWhere !== null ? inputWhere : m.where;
-                } else {
-                    nextDate = '';
-                    nextWhere = '';
+        let updated = null;
+        if (currentTab === 'movies') {
+            movies = movies.map(m => {
+                if (m.id === id) {
+                    const nextState = !m.seen;
+                    let nextDate = m.date; let nextWhere = m.where;
+                    if (nextState) {
+                        const defaultDateISO = new Date().toISOString().split('T')[0];
+                        const defaultDateBR = formatDateToBR(defaultDateISO);
+                        const inputDate = prompt("Data em que assistiu (DD/MM/AAAA):", defaultDateBR);
+                        
+                        if (inputDate !== null && inputDate !== '') {
+                            if (inputDate.includes('-')) nextDate = formatDateToBR(inputDate);
+                            else nextDate = inputDate;
+                        } else {
+                            nextDate = defaultDateBR;
+                        }
+                        
+                        const inputWhere = prompt("Onde você assistiu? (Cinema, Streaming, TV, DVD, Outros)", m.where || "Streaming");
+                        nextWhere = inputWhere !== null ? inputWhere : m.where;
+                    } else { nextDate = ''; nextWhere = ''; }
+                    updated = { ...m, seen: nextState, date: nextDate, where: nextWhere }; return updated;
                 }
-                updatedMovie = { ...m, seen: nextState, date: nextDate, where: nextWhere };
-                return updatedMovie;
-            }
-            return m;
-        });
-        saveToLocalStorage();
-        if (updatedMovie) sendToGoogleSheets("save", updatedMovie); // Sincronização Automática do badge "Visto"
-        
-        if (filterColumnSelect.value === 'seen' || filterColumnSelect.value === 'date') {
-            updateFilterValuesSelect();
+                return m;
+            });
         } else {
-            renderMovies();
+            books = books.map(b => {
+                if (b.id === id) {
+                    const nextState = !b.seen;
+                    let nextDate = b.date || '';
+                    if (nextState) {
+                        const defaultDateISO = new Date().toISOString().split('T')[0];
+                        const defaultDateBR = formatDateToBR(defaultDateISO);
+                        const inputDate = prompt("Data em que concluiu a leitura (DD/MM/AAAA):", defaultDateBR);
+                        if (inputDate !== null && inputDate !== '') {
+                            nextDate = inputDate.includes('-') ? formatDateToBR(inputDate) : inputDate;
+                        } else {
+                            nextDate = defaultDateBR;
+                        }
+                    } else {
+                        nextDate = '';
+                    }
+                    updated = { ...b, seen: nextState, date: nextDate };
+                    return updated;
+                }
+                return b;
+            });
         }
+        localStorage.setItem('movies', JSON.stringify(movies));
+        localStorage.setItem('books', JSON.stringify(books));
+        if (updated) sendToGoogleSheets("save", currentTab === 'movies' ? 'movie' : 'book', updated);
+        if (filterColumnSelect.value === 'seen' || filterColumnSelect.value === 'date') updateFilterValuesSelect(); else renderList();
     }
 
-    // Função silenciosa de envio em background
-    function sendToGoogleSheets(action, movieObj) {
+    function sendToGoogleSheets(action, type, itemObj) {
+        syncStatus.textContent = "Enviando alterações...";
         fetch(GOOGLE_SCRIPT_URL, {
             method: "POST",
             mode: "no-cors",
             headers: { "Content-Type": "text/plain" },
-            body: JSON.stringify({ action: action, movie: movieObj })
+            body: JSON.stringify({ action: action, type: type, item: itemObj })
         })
-        .catch(err => console.error("Erro na sincronização em nuvem:", err));
+        .then(() => { syncStatus.textContent = "Sincronizado"; })
+        .catch(err => { 
+            console.error("Erro na sincronização:", err);
+            syncStatus.textContent = "Salvo apenas localmente (Offline)";
+        });
     }
 
-    movieForm.addEventListener('submit', function(e) {
+    mainForm.addEventListener('submit', function(e) {
         e.preventDefault();
-        const id = movieIdInput.value;
-        const movieData = {
+        const id = itemIdInput.value;
+        
+        let dataObj = {
             id: id ? parseInt(id) : Date.now(),
             title: titleInput.value,
-            genre: genreInput.value,
-            director: directorInput.value,
-            year: yearInput.value ? parseInt(yearInput.value) : '',
-            where: seenInput.value === 'true' ? whereInput.value : '',
-            date: seenInput.value === 'true' ? dateInput.value : '',
             seen: seenInput.value === 'true',
-            rating: id ? (movies.find(m => m.id == id)?.rating || '') : ''
+            date: seenInput.value === 'true' ? formatDateToBR(dateInput.value) : ''
         };
 
-        if (id) { 
-            movies = movies.map(m => m.id == id ? movieData : m); 
-        } else { 
-            movies.push(movieData); 
+        if (currentTab === 'movies') {
+            dataObj.genre = genreInput.value;
+            dataObj.director = directorInput.value;
+            dataObj.year = yearInput.value ? parseInt(yearInput.value) : '';
+            dataObj.where = seenInput.value === 'true' ? whereInput.value : '';
+            dataObj.rating = id ? (movies.find(m => m.id == id)?.rating ?? '') : '';
+            dataObj.customCover = id ? (movies.find(m => m.id == id)?.customCover || '') : '';
+            
+            if (id) movies = movies.map(m => m.id == id ? dataObj : m);
+            else movies.push(dataObj);
+        } else {
+            dataObj.author = authorInput.value;
+            dataObj.publisher = publisherInput.value;
+            dataObj.edition = editionInput.value;
+            dataObj.customCover = id ? (books.find(b => b.id == id)?.customCover || '') : '';
+            
+            if (id) books = books.map(b => b.id == id ? dataObj : b);
+            else books.push(dataObj);
         }
 
-        saveToLocalStorage();
-        sendToGoogleSheets("save", movieData); // Sincronização Automática ao Salvar/Editar no formulário
+        localStorage.setItem('movies', JSON.stringify(movies));
+        localStorage.setItem('books', JSON.stringify(books));
+        sendToGoogleSheets("save", currentTab === 'movies' ? 'movie' : 'book', dataObj);
         resetForm();
-        
-        if (filterColumnSelect.value !== 'all') {
-            updateFilterValuesSelect();
-        } else {
-            renderMovies();
-        }
+        if (filterColumnSelect.value !== 'all') updateFilterValuesSelect(); else renderList();
     });
 
-    window.editMovie = function(id) {
-        const movie = movies.find(m => m.id === id);
-        if (!movie) return;
-        movieIdInput.value = movie.id;
-        titleInput.value = movie.title || '';
-        genreInput.value = movie.genre || '';
-        directorInput.value = movie.director || '';
-        yearInput.value = movie.year || '';
-        seenInput.value = (movie.seen || false).toString();
-        
-        toggleFormInputs();
-        dateInput.value = movie.date || '';
-        whereInput.value = movie.where || '';
+    window.editItem = function(id) {
+        const list = currentTab === 'movies' ? movies : books;
+        const item = list.find(i => i.id === id);
+        if (!item) return;
 
-        formTitle.textContent = "EDITAR FILME";
-        btnSubmit.textContent = "Atualizar Filme";
+        openCollapsible('form-collapsible-body', 'form-toggle-icon');
+
+        itemIdInput.value = item.id;
+        titleInput.value = item.title || '';
+        seenInput.value = (item.seen || false).toString();
+        toggleFormInputs();
+        dateInput.value = item.date ? formatDateToISO(item.date) : '';
+
+        if (currentTab === 'movies') {
+            genreInput.value = item.genre || '';
+            directorInput.value = item.director || '';
+            yearInput.value = item.year || '';
+            whereInput.value = item.where || '';
+            formTitle.textContent = "EDITAR FILME";
+            btnSubmit.textContent = "Atualizar Filme";
+        } else {
+            authorInput.value = item.author || '';
+            publisherInput.value = item.publisher || '';
+            editionInput.value = item.edition || '';
+            formTitle.textContent = "EDITAR LIVRO";
+            btnSubmit.textContent = "Atualizar Livro";
+        }
         btnCancel.style.display = "inline-block";
+        document.getElementById('form-collapsible-section').scrollIntoView({ behavior: 'smooth' });
     }
 
-    window.deleteMovie = function(id) {
-        if (confirm("Tem certeza que deseja excluir este filme?")) {
-            const movieToDelete = movies.find(m => m.id === id);
-            movies = movies.filter(m => m.id !== id);
-            saveToLocalStorage();
-            if (movieToDelete) sendToGoogleSheets("delete", movieToDelete); // Sincronização Automática na Exclusão
+    window.deleteItem = function(id) {
+        const text = currentTab === 'movies' ? "este filme?" : "este livro?";
+        if (confirm("Tem certeza que deseja excluir " + text)) {
+            const list = currentTab === 'movies' ? movies : books;
+            const itemToDelete = list.find(i => i.id === id);
             
-            if (filterColumnSelect.value !== 'all') {
-                updateFilterValuesSelect();
-            } else {
-                renderMovies();
-            }
+            if (currentTab === 'movies') movies = movies.filter(m => m.id !== id);
+            else books = books.filter(b => b.id !== id);
+            
+            localStorage.setItem('movies', JSON.stringify(movies));
+            localStorage.setItem('books', JSON.stringify(books));
+            if (itemToDelete) sendToGoogleSheets("delete", currentTab === 'movies' ? 'movie' : 'book', itemToDelete);
+            if (filterColumnSelect.value !== 'all') updateFilterValuesSelect(); else renderList();
         }
     }
 
     window.resetForm = function() {
-        movieForm.reset();
-        movieIdInput.value = '';
+        mainForm.reset();
+        itemIdInput.value = '';
         toggleFormInputs();
-        formTitle.textContent = "ADICIONAR FILME";
-        btnSubmit.textContent = "Salvar Filme";
+        formTitle.textContent = currentTab === 'movies' ? "ADICIONAR FILME" : "ADICIONAR LIVRO";
+        btnSubmit.textContent = currentTab === 'movies' ? "Salvar Filme" : "Salvar Livro";
         btnCancel.style.display = "none";
     }
 
-    toggleFormInputs();
-    renderMovies();
-</script>
-<script>
-  // Regista o Service Worker para transformar a página num PWA instalado
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./service-worker.js')
-        .then(reg => console.log('Service Worker ativo com sucesso!', reg))
-        .catch(err => console.warn('Erro ao registar o Service Worker:', err));
-    });
-  }
+    switchTab('movies');
+    loadFromGoogleSheets();
+
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('./service-worker.js').catch(err => console.log(err));
+        });
+    }
 </script>
 </body>
 </html>

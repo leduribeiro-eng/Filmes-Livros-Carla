@@ -1,17 +1,17 @@
 {
-  "name": "Gerenciador de Filmes",
-  "short_name": "Filmes",
-  "description": "Meu gerenciador pessoal de filmes assistidos e listas para ver.",
+  "name": "Filmes e Livros",
+  "short_name": "Filmes e Livros",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#edf2f4",
   "theme_color": "#2b2d42",
-  "orientation": "portrait-primary",
+  "orientation": "portrait",
   "icons": [
     {
-      "src": "https://cdn-icons-png.flaticon.com/512/3658/3658959.png",
+      "src": "./icone.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }
