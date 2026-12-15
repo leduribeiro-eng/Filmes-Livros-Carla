@@ -1,0 +1,17 @@
+{
+  "name": "Gerenciador de Filmes",
+  "short_name": "Filmes",
+  "description": "Meu gerenciador pessoal de filmes assistidos e listas para ver.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#edf2f4",
+  "theme_color": "#2b2d42",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3658/3658959.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerenciador de Filmes Assistidos</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Filmes">
+    <style>
+        :root {
+            --primary: #2b2d42;
+            --secondary: #8d99ae;
+            --bg: #edf2f4;
+            --danger: #ef233c;
+            --danger-hover: #d90429;
+            --success: #2ec4b6;
+            --white: #ffffff;
+            --text: #2b2d42;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            background: var(--white);
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+
+        header {
+            margin-bottom: 30px;
+            border-bottom: 2px solid var(--bg);
+            padding-bottom: 15px;
+        }
+
+        h1 {
+            color: var(--primary);
+            font-size: 28px;
+        }
+
+        /* Formulário */
+        .form-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+            border: 1px solid #e9ecef;
+        }
+
+        .form-section h2 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: var(--primary);
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        /* O campo Filme agora ocupa o dobro do espaço padrão */
+        .form-group.col-span-2 {
+            grid-column: span 2;
+        }
+
+        .full-row-break {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 15px;
+            margin-top: 5px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-group label {
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 5px;
+            color: #4a5568;
+        }
+
+        .form-group input, .form-group select {
+            padding: 8px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 14px;
+            outline: none;
+        }
+
+        .form-group input:disabled, .form-group select:disabled {
+            background-color: #e2e8f0;
+            cursor: not-allowed;
+            color: #94a3b8;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .btn-primary { background: var(--primary); color: var(--white); }
+        .btn-primary:hover { background: #1d1e2c; }
+        .btn-edit { background: #e2e8f0; color: var(--primary); }
+        .btn-danger { background: var(--danger); color: var(--white); }
+
+        /* Controles e Filtros */
+        .controls-section {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .unseen-box-highlight {
+            background: #e0f2fe;
+            border: 1px solid #bae6fd;
+            padding: 15px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+        }
+
+        .filter-section-bg {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .filter-row {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .filter-label {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .select-filter {
+            flex: 1;
+            min-width: 200px;
+            padding: 8px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 14px;
+            background-color: var(--white);
+            outline: none;
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 700;
+            color: #0369a1;
+            cursor: pointer;
+        }
+
+        .checkbox-group input { width: 20px; height: 20px; cursor: pointer; }
+
+        /* Tabela */
+        .table-responsive { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; text-align: left; margin-top: 10px; }
+        th, td { padding: 12px 15px; border-bottom: 1px solid #e2e8f0; font-size: 14px; }
+        th { background-color: #f1f5f9; color: var(--primary); font-weight: 600; }
+        tr:hover { background-color: #f8fafc; }
+
+        .badge { padding: 4px 8px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+        .badge-seen { background: #d1fae5; color: #065f46; }
+        .badge-not-seen { background: #fee2e2; color: #991b1b; }
+        .actions { display: flex; gap: 8px; }
+        .btn-sm { padding: 4px 8px; font-size: 12px; border-radius: 4px; }
+        
+        .select-rating {
+            padding: 4px 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            background: #fff;
+            outline: none;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1 id="main-heading">FILMES</h1>
+    </header>
+
+    <div class="form-section">
+        <h2 id="form-title">ADICIONAR FILME</h2>
+        <form id="movie-form">
+            <input type="hidden" id="movie-id">
+            
+            <div class="form-grid">
+                <div class="form-group col-span-2">
+                    <label for="title">Filme</label>
+                    <input type="text" id="title">
+                </div>
+                <div class="form-group">
+                    <label for="genre">Gênero</label>
+                    <select id="genre">
+                        <option value=""></option>
+                        <option value="Ação">Ação</option>
+                        <option value="Animação">Animação</option>
+                        <option value="Aventura">Aventura</option>
+                        <option value="Biografia">Biografia</option>
+                        <option value="Cinema de Arte">Cinema de Arte</option>
+                        <option value="Comédia">Comédia</option>
+                        <option value="Comédia Dramática (Dramédia)">Comédia Dramática (Dramédia)</option>
+                        <option value="Comédia Romântica">Comédia Romântica</option>
+                        <option value="Documentário">Documentário</option>
+                        <option value="Drama">Drama</option>
+                        <option value="Fantasia">Fantasia</option>
+                        <option value="Faroeste (Western)">Faroeste (Western)</option>
+                        <option value="Ficção Científica (Sci-Fi)">Ficção Científica (Sci-Fi)</option>
+                        <option value="Filme Noir">Filme Noir</option>
+                        <option value="Musical">Musical</option>
+                        <option value="Romance">Romance</option>
+                        <option value="Suspense (Thriller)">Suspense (Thriller)</option>
+                        <option value="Terror (Horror)">Terror (Horror)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="director">Direção</label>
+                    <input type="text" id="director">
+                </div>
+                <div class="form-group">
+                    <label for="year">Lançamento</label>
+                    <input type="number" id="year">
+                </div>
+
+                <div class="full-row-break">
+                    <div class="form-group">
+                        <label for="seen">Visto</label>
+                        <select id="seen" onchange="toggleFormInputs()">
+                            <option value="false">Quero ver</option>
+                            <option value="true">Visto</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="date">Data</label>
+                        <input type="date" id="date">
+                    </div>
+                    <div class="form-group">
+                        <label for="where">Onde</label>
+                        <input type="text" id="where">
+                    </div>
+                    <div></div><div></div>
+                </div>
+            </div>
+            
+            <button type="submit" class="btn btn-primary" id="btn-submit">Salvar Filme</button>
+            <button type="button" class="btn btn-edit" id="btn-cancel" style="display:none;" onclick="resetForm()">Cancelar</button>
+        </form>
+    </div>
+
+    <div class="controls-section">
+        <div class="unseen-box-highlight">
+            <label class="checkbox-group">
+                <input type="checkbox" id="show-unseen" onchange="handleUnseenCheckbox()">
+                Filmes que quero ver
+            </label>
+        </div>
+        
+        <div class="filter-section-bg">
+            <div class="filter-row">
+                <span class="filter-label">Filtrar por:</span>
+                <select id="filter-column" class="select-filter" onchange="updateFilterValuesSelect()">
+                    <option value="all">Mostrar Todos</option>
+                    <option value="genre">Gênero</option>
+                    <option value="director">Direção</option>
+                    <option value="year">Lançamento</option>
+                    <option value="seen">Visto</option>
+                    <option value="date">Data</option>
+                    <option value="where">Onde</option>
+                    <option value="rating">Avaliar</option>
+                </select>
+                <select id="filter-value" class="select-filter" onchange="renderMovies()" disabled>
+                    <option value="">Selecione uma opção...</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>Filme</th>
+                    <th>Gênero</th>
+                    <th>Direção</th>
+                    <th>Lançamento</th>
+                    <th>Visto</th>
+                    <th>Data</th>
+                    <th>Onde</th>
+                    <th>Avaliar</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+            <tbody id="movies-list"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxJJCfcKrbyhcrdH3SBwGrv50Z-uJvjs6xXX-uSQPU7GeVT83QhkkJISE6vEBo1ueDUOw/exec";
+
+    let movies = JSON.parse(localStorage.getItem('movies')) || [
+        { id: 1, title: 'Backrooms', genre: 'Terror (Horror)', director: 'Kane Parsons', year: 2026, where: 'Cinema', seen: false, date: '', rating: '' },
+        { id: 2, title: 'Scary Movie', genre: 'Comédia', director: 'Michael Tides', year: 2026, where: 'Cinema', seen: false, date: '', rating: '' }
+    ];
+
+    const movieForm = document.getElementById('movie-form');
+    const movieIdInput = document.getElementById('movie-id');
+    const titleInput = document.getElementById('title');
+    const genreInput = document.getElementById('genre');
+    const directorInput = document.getElementById('director');
+    const yearInput = document.getElementById('year');
+    const whereInput = document.getElementById('where');
+    const dateInput = document.getElementById('date');
+    const seenInput = document.getElementById('seen');
+    const showUnseenCheckbox = document.getElementById('show-unseen');
+    const mainHeading = document.getElementById('main-heading');
+    const formTitle = document.getElementById('form-title');
+    const btnSubmit = document.getElementById('btn-submit');
+    const btnCancel = document.getElementById('btn-cancel');
+    const filterColumnSelect = document.getElementById('filter-column');
+    const filterValueSelect = document.getElementById('filter-value');
+
+    function saveToLocalStorage() { localStorage.setItem('movies', JSON.stringify(movies)); }
+
+    // Controla o estado de Data E Onde com base na seleção de "Visto"
+    function toggleFormInputs() {
+        if (seenInput.value === 'false') {
+            dateInput.disabled = true;
+            dateInput.value = '';
+            whereInput.disabled = true;
+            whereInput.value = '';
+        } else {
+            dateInput.disabled = false;
+            whereInput.disabled = false;
+        }
+    }
+
+    function handleUnseenCheckbox() {
+        mainHeading.textContent = showUnseenCheckbox.checked ? "Filmes que quero ver" : "FILMES";
+        renderMovies();
+    }
+
+    function updateFilterValuesSelect() {
+        const column = filterColumnSelect.value;
+        
+        if (column === 'all') {
+            filterValueSelect.innerHTML = '<option value="">Selecione uma opção...</option>';
+            filterValueSelect.disabled = true;
+            renderMovies();
+            return;
+        }
+
+        filterValueSelect.disabled = false;
+        const uniqueValues = new Set();
+
+        movies.forEach(movie => {
+            let val = movie[column];
+            if (column === 'seen') {
+                val = movie.seen ? 'Visto' : 'Quero ver';
+            }
+            if (val !== undefined && val !== null && val !== '') {
+                uniqueValues.add(val.toString());
+            }
+        });
+
+        const sortedValues = Array.from(uniqueValues).sort((a, b) => a.localeCompare(b, undefined, {numeric: true, sensitivity: 'base'}));
+        
+        filterValueSelect.innerHTML = '<option value="all_values">Todos os valores de ' + filterColumnSelect.options[filterColumnSelect.selectedIndex].text + '</option>';
+        
+        sortedValues.forEach(val => {
+            const opt = document.createElement('option');
+            opt.value = val;
+            opt.textContent = val;
+            filterValueSelect.appendChild(opt);
+        });
+
+        renderMovies();
+    }
+
+    function changeRating(id, ratingValue) {
+        let updatedMovie = null;
+        movies = movies.map(m => {
+            if (m.id === id) {
+                updatedMovie = { ...m, rating: ratingValue };
+                return updatedMovie;
+            }
+            return m;
+        });
+        saveToLocalStorage();
+        if (updatedMovie) sendToGoogleSheets("save", updatedMovie); // Sincronização Automática da Nota
+        
+        if (filterColumnSelect.value === 'rating') {
+            updateFilterValuesSelect();
+        }
+    }
+
+    function renderMovies() {
+        const tbody = document.getElementById('movies-list');
+        tbody.innerHTML = '';
+        const column = filterColumnSelect.value;
+        const filterVal = filterValueSelect.value;
+        const showOnlyUnseen = showUnseenCheckbox.checked;
+
+        movies.forEach(movie => {
+            if (showOnlyUnseen && movie.seen) return;
+
+            let matchesFilter = true;
+
+            if (column !== 'all' && filterVal !== 'all_values' && filterVal !== '') {
+                let movieVal = movie[column];
+                if (column === 'seen') {
+                    movieVal = movie.seen ? 'Visto' : 'Quero ver';
+                }
+                movieVal = (movieVal || '').toString();
+                if (movieVal !== filterVal) {
+                    matchesFilter = false;
+                }
+            }
+
+            if (!matchesFilter) return;
+
+            let ratingOptions = '<option value=""></option>';
+            for (let i = 1; i <= 10; i++) {
+                ratingOptions += `<option value="${i}" ${movie.rating == i ? 'selected' : ''}>${i}</option>`;
+            }
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><strong>${movie.title || '-'}</strong></td>
+                <td>${movie.genre || '-'}</td>
+                <td>${movie.director || '-'}</td>
+                <td>${movie.year || '-'}</td>
+                <td>
+                    <span class="badge ${movie.seen ? 'badge-seen' : 'badge-not-seen'}" style="cursor:pointer;" onclick="toggleSeen(${movie.id})">
+                        ${movie.seen ? 'Visto' : 'Quero ver'}
+                    </span>
+                </td>
+                <td>${movie.seen ? (movie.date || '-') : '-'}</td>
+                <td>${movie.seen ? (movie.where || '-') : '-'}</td>
+                <td>
+                    <select class="select-rating" onchange="changeRating(${movie.id}, this.value)">
+                        ${ratingOptions}
+                    </select>
+                </td>
+                <td class="actions">
+                    <button class="btn btn-sm btn-edit" onclick="editMovie(${movie.id})">Editar</button>
+                    <button class="btn btn-sm btn-danger" onclick="deleteMovie(${movie.id})">Excluir</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function toggleSeen(id) {
+        let updatedMovie = null;
+        movies = movies.map(m => {
+            if (m.id === id) {
+                const nextState = !m.seen;
+                let nextDate = m.date;
+                let nextWhere = m.where;
+                if (nextState === true) {
+                    const inputDate = prompt("Insira a data em que assistiu (AAAA-MM-DD) ou deixe em branco para a data de hoje:", new Date().toISOString().split('T')[0]);
+                    nextDate = inputDate !== null ? inputDate : m.date;
+                    
+                    const inputWhere = prompt("Onde você assistiu este filme?", m.where || "");
+                    nextWhere = inputWhere !== null ? inputWhere : m.where;
+                } else {
+                    nextDate = '';
+                    nextWhere = '';
+                }
+                updatedMovie = { ...m, seen: nextState, date: nextDate, where: nextWhere };
+                return updatedMovie;
+            }
+            return m;
+        });
+        saveToLocalStorage();
+        if (updatedMovie) sendToGoogleSheets("save", updatedMovie); // Sincronização Automática do badge "Visto"
+        
+        if (filterColumnSelect.value === 'seen' || filterColumnSelect.value === 'date') {
+            updateFilterValuesSelect();
+        } else {
+            renderMovies();
+        }
+    }
+
+    // Função silenciosa de envio em background
+    function sendToGoogleSheets(action, movieObj) {
+        fetch(GOOGLE_SCRIPT_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain" },
+            body: JSON.stringify({ action: action, movie: movieObj })
+        })
+        .catch(err => console.error("Erro na sincronização em nuvem:", err));
+    }
+
+    movieForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        const id = movieIdInput.value;
+        const movieData = {
+            id: id ? parseInt(id) : Date.now(),
+            title: titleInput.value,
+            genre: genreInput.value,
+            director: directorInput.value,
+            year: yearInput.value ? parseInt(yearInput.value) : '',
+            where: seenInput.value === 'true' ? whereInput.value : '',
+            date: seenInput.value === 'true' ? dateInput.value : '',
+            seen: seenInput.value === 'true',
+            rating: id ? (movies.find(m => m.id == id)?.rating || '') : ''
+        };
+
+        if (id) { 
+            movies = movies.map(m => m.id == id ? movieData : m); 
+        } else { 
+            movies.push(movieData); 
+        }
+
+        saveToLocalStorage();
+        sendToGoogleSheets("save", movieData); // Sincronização Automática ao Salvar/Editar no formulário
+        resetForm();
+        
+        if (filterColumnSelect.value !== 'all') {
+            updateFilterValuesSelect();
+        } else {
+            renderMovies();
+        }
+    });
+
+    window.editMovie = function(id) {
+        const movie = movies.find(m => m.id === id);
+        if (!movie) return;
+        movieIdInput.value = movie.id;
+        titleInput.value = movie.title || '';
+        genreInput.value = movie.genre || '';
+        directorInput.value = movie.director || '';
+        yearInput.value = movie.year || '';
+        seenInput.value = (movie.seen || false).toString();
+        
+        toggleFormInputs();
+        dateInput.value = movie.date || '';
+        whereInput.value = movie.where || '';
+
+        formTitle.textContent = "EDITAR FILME";
+        btnSubmit.textContent = "Atualizar Filme";
+        btnCancel.style.display = "inline-block";
+    }
+
+    window.deleteMovie = function(id) {
+        if (confirm("Tem certeza que deseja excluir este filme?")) {
+            const movieToDelete = movies.find(m => m.id === id);
+            movies = movies.filter(m => m.id !== id);
+            saveToLocalStorage();
+            if (movieToDelete) sendToGoogleSheets("delete", movieToDelete); // Sincronização Automática na Exclusão
+            
+            if (filterColumnSelect.value !== 'all') {
+                updateFilterValuesSelect();
+            } else {
+                renderMovies();
+            }
+        }
+    }
+
+    window.resetForm = function() {
+        movieForm.reset();
+        movieIdInput.value = '';
+        toggleFormInputs();
+        formTitle.textContent = "ADICIONAR FILME";
+        btnSubmit.textContent = "Salvar Filme";
+        btnCancel.style.display = "none";
+    }
+
+    toggleFormInputs();
+    renderMovies();
+</script>
+<script>
+  // Regista o Service Worker para transformar a página num PWA instalado
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./service-worker.js')
+        .then(reg => console.log('Service Worker ativo com sucesso!', reg))
+        .catch(err => console.warn('Erro ao registar o Service Worker:', err));
+    });
+  }
+</script>
+</body>
+</html>
